@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { readJson, requestParameter } from "../../lib/http.ts";
 import {
   approvedConsentScopes,
   initialConsentSelections,
   transitionScope,
-  updateConsentSelection,
+  updateConsentSelections,
   type ConsentData,
 } from "../../lib/pacifico/consent.ts";
 import { denyAuthorization } from "../../lib/pacifico/oauth-denial.ts";
 import { useTranslation } from "../../lib/i18n.ts";
-import { OAuthConsentView, groupConsentScopes } from "./OAuthConsentViews.tsx";
+import { OAuthConsentView } from "./OAuthConsentViews.tsx";
 
 async function fetchConsent(requestUri: string): Promise<ConsentData> {
   const url = `/oauth/authorize/consent?request_uri=${encodeURIComponent(requestUri)}`;
@@ -110,13 +110,8 @@ export function OAuthConsentPage() {
     };
   }, [requestUri]);
 
-  const groupedScopes = useMemo(
-    () =>
-      groupConsentScopes(
-        (consent?.scopes ?? []).filter((scope) => !scope.restricted),
-      ),
-    [consent],
-  );
+  const grantedScopes =
+    consent?.scopes.filter((scope) => !scope.restricted) ?? [];
   const approvableSets =
     consent?.permission_sets?.filter(
       (permissionSet) => !permissionSet.restricted,
@@ -125,9 +120,10 @@ export function OAuthConsentPage() {
     consent?.scopes.filter((scope) => scope.restricted) ?? [];
   const limitedSets =
     consent?.permission_sets?.filter((permissionSet) =>
-      permissionSet.expanded?.some((scope) => scope.restricted),
+      permissionSet.expanded.some((scope) => scope.restricted),
     ) ?? [];
   const failedSets = consent?.failed_sets ?? [];
+  const rejectedScopes = consent?.rejected_scopes ?? [];
   const transitionSelected = selections[transitionScope] === true;
   const anyDeselected = Object.values(selections).some((selected) => !selected);
 
@@ -139,10 +135,10 @@ export function OAuthConsentPage() {
     );
   }
 
-  function toggleScope(scope: string, selected: boolean) {
+  function setScopes(scopes: readonly string[], selected: boolean) {
     if (!consent) return;
     setSelections((current) =>
-      updateConsentSelection(consent, current, scope, selected),
+      updateConsentSelections(consent, current, scopes, selected),
     );
   }
 
@@ -185,15 +181,16 @@ export function OAuthConsentPage() {
       loading={loading}
       submitting={submitting}
       error={error}
-      groupedScopes={groupedScopes}
+      grantedScopes={grantedScopes}
       approvableSets={approvableSets}
       restrictedScopes={restrictedScopes}
       limitedSets={limitedSets}
       failedSets={failedSets}
+      rejectedScopes={rejectedScopes}
       transitionSelected={transitionSelected}
       anyDeselected={anyDeselected}
       isSuperseded={isSuperseded}
-      toggleScope={toggleScope}
+      setScopes={setScopes}
       approve={approve}
       deny={deny}
       t={t}

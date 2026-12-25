@@ -1,129 +1,285 @@
-import type { Dispatch, SetStateAction } from "react";
+import {
+  Fragment,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
 import { AuthLayout } from "../../components/AuthLayout.tsx";
+import { Alert, Button, Card, Loading } from "../../components/ui.tsx";
 import {
-  Alert,
-  Button,
-  Card,
-  DataTable,
-  Loading,
-} from "../../components/ui.tsx";
-import {
-  describeExpandedPermissions,
-  scopeLabel,
+  hasGranularScopes,
+  scopeLines,
+  unavailableReasonKey,
   type ConsentData,
   type ConsentPermissionSet,
   type ConsentScope,
+  type FailedPermissionSet,
+  type RejectedScope,
 } from "../../lib/pacifico/consent.ts";
+import {
+  groupByPrefix,
+  groupByResource,
+  type PrefixGroup,
+  type RowLabel,
+} from "../../lib/scope-display.ts";
 import type { useTranslation } from "../../lib/i18n.ts";
 
-const categoryOrder = [
-  "Core Access",
-  "Transition",
-  "Account",
-  "Repository",
-  "Media",
-  "API Access",
-  "Reference",
-  "Other",
-];
-const knownFailureReasons = new Set([
-  "unreachable",
-  "not_found",
-  "malformed",
-  "not_a_permission_set",
-  "malformed_lexicon",
-  "empty_permissions",
+type Translate = ReturnType<typeof useTranslation>;
+
+const localizedResources = new Set([
+  "atproto",
+  "transition",
+  "account",
+  "identity",
+  "repo",
+  "blob",
+  "rpc",
+  "space",
 ]);
 
-function failureReasonKey(reason: string): string {
-  return `oauth.consent.setFailureReason.${knownFailureReasons.has(reason) ? reason : "unknown"}`;
+export interface ScopeSection {
+  resource: string;
+  /** Scopes in this section the user may toggle right now. */
+  selectable: string[];
+  groups: Array<PrefixGroup<ConsentScope>>;
 }
 
-export function groupConsentScopes(
-  scopes: ConsentScope[],
-): Array<[string, ConsentScope[]]> {
-  const groups = new Map<string, ConsentScope[]>();
-  for (const scope of scopes)
-    groups.set(scope.category, [...(groups.get(scope.category) ?? []), scope]);
-  return [...groups.entries()].sort(([left], [right]) => {
-    const leftIndex = categoryOrder.indexOf(left);
-    const rightIndex = categoryOrder.indexOf(right);
-    return (
-      (leftIndex < 0 ? categoryOrder.length : leftIndex) -
-      (rightIndex < 0 ? categoryOrder.length : rightIndex)
-    );
-  });
+function resourceTitle(resource: string, t: Translate): string {
+  return localizedResources.has(resource)
+    ? t(`oauth.consent.resources.${resource}`)
+    : resource;
 }
 
-export function PermissionDetails({
-  permissionSet,
+/**
+ * Legacy scopes are localized here only for atproto, whose wording depends on
+ * whether granular permissions follow it; others keep the server's text.
+ */
+export function localizedScope(
+  scope: ConsentScope,
+  field: "name" | "description",
+  granular: boolean,
+  t: Translate,
+): string {
+  const fallback = field === "name" ? scope.display_name : scope.description;
+  if (scope.display.resource !== "atproto") return fallback || scope.scope;
+  const key = `oauth.consent.scopes.${granular ? "atprotoWithGranular" : "atproto"}.${field}`;
+  const message = t(key);
+  return message === key ? fallback : message;
+}
+
+export function scopeRowLabel(
+  scope: ConsentScope,
+  granular: boolean,
+  t: Translate,
+): RowLabel {
+  return scope.legacy
+    ? { name: localizedScope(scope, "name", granular, t), literal: false }
+    : {
+        name: scope.display.name,
+        prefix: scope.display.prefix,
+        tag: scope.display.tag,
+        literal: true,
+      };
+}
+
+export function buildScopeSections(
+  scopes: readonly ConsentScope[],
+  isSelectable: (scope: ConsentScope) => boolean,
+  label: (scope: ConsentScope) => RowLabel,
+): ScopeSection[] {
+  return groupByResource(scopes, (scope) => scope.display.resource).map(
+    ([resource, entries]) => ({
+      resource,
+      selectable: entries.filter(isSelectable).map((scope) => scope.scope),
+      groups: groupByPrefix(
+        entries.map((scope) => ({ item: scope, label: label(scope) })),
+      ),
+    }),
+  );
+}
+
+function BreakableName({ name, literal }: { name: string; literal: boolean }) {
+  if (!literal) return name;
+  const parts = name.split(".");
+  return parts.map((part, index) => (
+    <Fragment key={parts.slice(0, index + 1).join(".")}>
+      {index > 0 ? (
+        <>
+          .<wbr />
+        </>
+      ) : null}
+      {part}
+    </Fragment>
+  ));
+}
+
+function Tag({
+  children,
+  tone = "neutral",
+}: {
+  children: ReactNode;
+  tone?: "neutral" | "accent";
+}) {
+  return (
+    <span
+      className={
+        tone === "accent"
+          ? "rounded bg-ctp-lavender/15 px-1.5 py-0.5 font-mono text-[0.6875rem] text-ctp-lavender"
+          : "rounded bg-ctp-surface0 px-1.5 py-0.5 font-mono text-[0.6875rem] break-all text-ctp-subtext0"
+      }
+    >
+      {children}
+    </span>
+  );
+}
+
+export function ConsentRow({
+  label,
+  description,
+  notes,
+  required = false,
+  checked,
+  disabled,
+  onToggle,
+  children,
   t,
 }: {
-  permissionSet: ConsentPermissionSet;
-  t: ReturnType<typeof useTranslation>;
+  label: RowLabel;
+  description?: string;
+  notes?: string[];
+  required?: boolean;
+  checked: boolean;
+  disabled: boolean;
+  onToggle: (selected: boolean) => void;
+  children?: ReactNode;
+  t: Translate;
 }) {
-  const allowed = (permissionSet.expanded ?? []).filter(
-    (scope) => !scope.restricted,
-  );
-  const details = describeExpandedPermissions(allowed);
   return (
-    <details className="mt-3 text-xs text-ctp-subtext0">
-      <summary className="cursor-pointer text-ctp-blue">
-        {t("oauth.consent.showIncludedScopes", { count: allowed.length })}
-      </summary>
-      {details.repository.length > 0 ? (
-        <div className="mt-3 overflow-x-auto">
-          <DataTable className="text-xs">
-            <thead>
-              <tr>
-                <th>{t("oauth.consent.permTable.data")}</th>
-                <th>{t("oauth.consent.permTable.create")}</th>
-                <th>{t("oauth.consent.permTable.update")}</th>
-                <th>{t("oauth.consent.permTable.delete")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {details.repository.map((row) => (
-                <tr key={row.collection}>
-                  <td className="font-mono">
-                    {row.collection === "*"
-                      ? t("oauth.consent.permTable.allData")
-                      : row.collection}
-                  </td>
-                  <td>{row.create ? "✓" : ""}</td>
-                  <td>{row.update ? "✓" : ""}</td>
-                  <td>{row.delete ? "✓" : ""}</td>
-                </tr>
-              ))}
-            </tbody>
-          </DataTable>
-        </div>
-      ) : null}
-      {details.rpc.length > 0 ? (
-        <div className="mt-3">
-          <p className="font-semibold">
-            {t("oauth.consent.permTable.apiAccess")}
-          </p>
-          <ul className="mt-1 grid gap-1">
-            {details.rpc.map((rpc) => (
-              <li className="font-mono break-all" key={rpc}>
-                {rpc}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-      {details.other.length > 0 ? (
-        <ul className="mt-3 grid gap-1">
-          {details.other.map((scope) => (
-            <li key={scope.scope}>
-              {scope.display_name}{" "}
-              <code className="break-all text-ctp-overlay1">{scope.scope}</code>
-            </li>
+    <div
+      className={`rounded border border-ctp-surface0 bg-ctp-crust p-3 ${checked ? "" : "opacity-70"}`}
+    >
+      <label className="flex min-w-0 gap-3">
+        <input
+          type="checkbox"
+          className="mt-1 size-4 shrink-0 accent-ctp-lavender"
+          checked={checked}
+          disabled={disabled}
+          onChange={(event) => onToggle(event.target.checked)}
+        />
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span
+              className={
+                label.literal
+                  ? "font-mono text-sm font-semibold break-words text-ctp-text"
+                  : "text-sm font-semibold text-ctp-text"
+              }
+            >
+              <BreakableName name={label.name} literal={label.literal} />
+            </span>
+            {label.tag ? <Tag>{label.tag}</Tag> : null}
+            {required ? (
+              <Tag tone="accent">{t("oauth.consent.required")}</Tag>
+            ) : null}
+          </span>
+          {description ? (
+            <span className="mt-1 block text-xs leading-5 text-ctp-subtext0">
+              {description}
+            </span>
+          ) : null}
+          {notes?.map((note) => (
+            <span key={note} className="mt-2 block text-xs text-ctp-yellow">
+              {note}
+            </span>
           ))}
-        </ul>
-      ) : null}
-    </details>
+        </span>
+      </label>
+      {children ? <div className="mt-1 pl-7">{children}</div> : null}
+    </div>
+  );
+}
+
+function ScopeLineList({ scopes }: { scopes: readonly ConsentScope[] }) {
+  return (
+    <ul className="mt-2 grid gap-1">
+      {scopeLines(scopes).map((line) => (
+        <li
+          key={`${line.name}:${line.tag ?? ""}`}
+          className="flex flex-wrap items-center gap-2 text-xs"
+        >
+          <code className="break-all text-ctp-subtext1">{line.name}</code>
+          {line.tag ? <Tag>{line.tag}</Tag> : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SectionHeader({
+  title,
+  selected,
+  total,
+  disabled,
+  onToggle,
+}: {
+  title: string;
+  selected: number;
+  total: number;
+  disabled: boolean;
+  onToggle: (selected: boolean) => void;
+}) {
+  const heading = (
+    <span className="font-mono text-xs font-semibold tracking-wide text-ctp-overlay1 uppercase">
+      {title}
+    </span>
+  );
+  if (total === 0) return <h3>{heading}</h3>;
+  return (
+    <h3>
+      <label className="flex items-center gap-3 px-3">
+        <input
+          type="checkbox"
+          className="size-4 accent-ctp-lavender"
+          checked={selected === total}
+          ref={(input) => {
+            if (input) input.indeterminate = selected > 0 && selected < total;
+          }}
+          disabled={disabled}
+          onChange={() => onToggle(selected !== total)}
+        />
+        {heading}
+        <span className="ml-auto font-mono text-xs text-ctp-overlay0">
+          {selected}/{total}
+        </span>
+      </label>
+    </h3>
+  );
+}
+
+function UnavailableItem({
+  name,
+  literal = false,
+  children,
+}: {
+  name: string;
+  literal?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="text-sm">
+      <strong className={literal ? "font-mono break-all" : undefined}>
+        {name}
+      </strong>
+      <div className="mt-1 text-xs text-ctp-subtext0">{children}</div>
+    </div>
+  );
+}
+
+function UnavailableSubhead({ children }: { children: ReactNode }) {
+  return (
+    <p className="mt-2 text-xs font-semibold text-ctp-subtext1 first:mt-0">
+      {children}
+    </p>
   );
 }
 
@@ -135,15 +291,16 @@ export function OAuthConsentView({
   loading,
   submitting,
   error,
-  groupedScopes,
+  grantedScopes,
   approvableSets,
   restrictedScopes,
   limitedSets,
   failedSets,
+  rejectedScopes,
   transitionSelected,
   anyDeselected,
   isSuperseded,
-  toggleScope,
+  setScopes,
   approve,
   deny,
   t,
@@ -155,19 +312,36 @@ export function OAuthConsentView({
   loading: boolean;
   submitting: boolean;
   error: string | null;
-  groupedScopes: Array<[string, ConsentScope[]]>;
+  grantedScopes: ConsentScope[];
   approvableSets: ConsentPermissionSet[];
   restrictedScopes: ConsentScope[];
   limitedSets: ConsentPermissionSet[];
-  failedSets: NonNullable<ConsentData["failed_sets"]>;
+  failedSets: FailedPermissionSet[];
+  rejectedScopes: RejectedScope[];
   transitionSelected: boolean;
   anyDeselected: boolean;
   isSuperseded: (item: { superseded?: boolean }) => boolean;
-  toggleScope: (scope: string, selected: boolean) => void;
+  setScopes: (scopes: readonly string[], selected: boolean) => void;
   approve: () => Promise<void>;
   deny: () => Promise<void>;
-  t: ReturnType<typeof useTranslation>;
+  t: Translate;
 }) {
+  const granular = consent ? hasGranularScopes(consent) : false;
+  const toggleable = (item: { required?: boolean; superseded?: boolean }) =>
+    !item.required && !isSuperseded(item);
+  const sections = buildScopeSections(grantedScopes, toggleable, (scope) =>
+    scopeRowLabel(scope, granular, t),
+  );
+  const toggleableSets = approvableSets
+    .filter(toggleable)
+    .map((permissionSet) => permissionSet.include_scope);
+  const selectedCount = (scopes: readonly string[]) =>
+    scopes.filter((scope) => selections[scope]).length;
+  const supersededNotes = (item: { superseded?: boolean }) =>
+    isSuperseded(item) ? [t("oauth.consent.supersededNote")] : [];
+  const permissionSetName = (permissionSet: ConsentPermissionSet) =>
+    permissionSet.title || permissionSet.nsid || permissionSet.include_scope;
+
   return (
     <AuthLayout
       title={consent?.client_name || t("oauth.consent.title")}
@@ -294,144 +468,186 @@ export function OAuthConsentView({
                 <p className="mt-1">{t("oauthConsent.readOnlyDesc")}</p>
               </Alert>
             ) : null}
-            {groupedScopes.map(([category, scopes]) => (
-              <section key={category} className="grid gap-2">
-                <h3 className="font-mono text-xs font-semibold tracking-wide text-ctp-overlay1 uppercase">
-                  {category}
-                </h3>
-                {scopes.map((scope) => (
-                  <label
-                    key={scope.scope}
-                    className="flex gap-3 rounded border border-ctp-surface0 bg-ctp-crust p-3"
-                  >
-                    <input
-                      type="checkbox"
-                      className="mt-1 size-4 accent-ctp-lavender"
-                      checked={
-                        isSuperseded(scope) || selections[scope.scope] === true
-                      }
-                      disabled={
-                        scope.required || isSuperseded(scope) || submitting
-                      }
-                      onChange={(event) =>
-                        toggleScope(scope.scope, event.target.checked)
-                      }
-                    />
-                    <span>
-                      <span className="block text-sm font-semibold text-ctp-text">
-                        {scope.display_name || scope.scope}
-                      </span>
-                      <span className="mt-1 block text-xs leading-5 text-ctp-subtext0">
-                        {scope.description}
-                      </span>
-                      {scope.required ? (
-                        <span className="mt-2 inline-block rounded bg-ctp-surface0 px-2 py-0.5 text-xs">
-                          {t("oauth.consent.required")}
+            {sections.map((section) => (
+              <section key={section.resource} className="grid gap-2">
+                <SectionHeader
+                  title={resourceTitle(section.resource, t)}
+                  selected={selectedCount(section.selectable)}
+                  total={section.selectable.length}
+                  disabled={submitting}
+                  onToggle={(selected) =>
+                    setScopes(section.selectable, selected)
+                  }
+                />
+                {section.groups.map((group) => (
+                  <div key={group.prefix ?? ""} className="grid gap-2">
+                    {group.prefix ? (
+                      <p className="flex items-center gap-2 px-3 font-mono text-xs break-all text-ctp-subtext0">
+                        {group.prefix}
+                        <span className="rounded bg-ctp-surface0 px-1.5 text-ctp-overlay1">
+                          {group.rows.length}
                         </span>
-                      ) : null}
-                      {isSuperseded(scope) ? (
-                        <span className="mt-2 block text-xs text-ctp-yellow">
-                          {t("oauth.consent.supersededNote")}
-                        </span>
-                      ) : null}
-                    </span>
-                  </label>
+                      </p>
+                    ) : null}
+                    <div
+                      className={
+                        group.prefix
+                          ? "grid gap-2 sm:grid-cols-2"
+                          : "grid gap-2"
+                      }
+                    >
+                      {group.rows.map(({ item: scope, label }) => (
+                        <ConsentRow
+                          key={scope.scope}
+                          label={label}
+                          description={
+                            label.literal
+                              ? undefined
+                              : localizedScope(
+                                  scope,
+                                  "description",
+                                  granular,
+                                  t,
+                                )
+                          }
+                          notes={supersededNotes(scope)}
+                          required={scope.required}
+                          checked={
+                            isSuperseded(scope) ||
+                            selections[scope.scope] === true
+                          }
+                          disabled={
+                            scope.required || isSuperseded(scope) || submitting
+                          }
+                          onToggle={(selected) =>
+                            setScopes([scope.scope], selected)
+                          }
+                          t={t}
+                        />
+                      ))}
+                    </div>
+                  </div>
                 ))}
               </section>
             ))}
             {approvableSets.length > 0 ? (
               <section className="grid gap-2">
-                <h3 className="font-mono text-xs font-semibold tracking-wide text-ctp-overlay1 uppercase">
-                  {t("oauth.consent.permissionSets")}
-                </h3>
-                {approvableSets.map((permissionSet) => (
-                  <label
-                    key={permissionSet.include_scope}
-                    className="flex gap-3 rounded border border-ctp-surface0 bg-ctp-crust p-3"
-                  >
-                    <input
-                      type="checkbox"
-                      className="mt-1 size-4 accent-ctp-lavender"
+                <SectionHeader
+                  title={t("oauth.consent.permissionSets")}
+                  selected={selectedCount(toggleableSets)}
+                  total={toggleableSets.length}
+                  disabled={submitting}
+                  onToggle={(selected) => setScopes(toggleableSets, selected)}
+                />
+                {approvableSets.map((permissionSet) => {
+                  const allowed = permissionSet.expanded.filter(
+                    (scope) => !scope.restricted,
+                  );
+                  return (
+                    <ConsentRow
+                      key={permissionSet.include_scope}
+                      label={{
+                        name: permissionSetName(permissionSet),
+                        tag: permissionSet.aud,
+                        literal: !permissionSet.title,
+                      }}
+                      description={permissionSet.detail}
+                      notes={[
+                        ...(permissionSet.expanded.some(
+                          (scope) => scope.restricted,
+                        )
+                          ? [t("oauth.consent.setPartiallyLimited")]
+                          : []),
+                        ...supersededNotes(permissionSet),
+                      ]}
                       checked={
                         isSuperseded(permissionSet) ||
                         selections[permissionSet.include_scope] === true
                       }
                       disabled={isSuperseded(permissionSet) || submitting}
-                      onChange={(event) =>
-                        toggleScope(
-                          permissionSet.include_scope,
-                          event.target.checked,
-                        )
+                      onToggle={(selected) =>
+                        setScopes([permissionSet.include_scope], selected)
                       }
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold text-ctp-text">
-                        {permissionSet.title ||
-                          permissionSet.nsid ||
-                          permissionSet.include_scope}
-                      </span>
-                      {permissionSet.detail ? (
-                        <span className="mt-1 block text-xs leading-5 text-ctp-subtext0">
-                          {permissionSet.detail}
-                        </span>
-                      ) : null}
-                      {permissionSet.expanded?.some(
-                        (scope) => scope.restricted,
-                      ) ? (
-                        <span className="mt-2 block text-xs text-ctp-yellow">
-                          {t("oauth.consent.setPartiallyLimited")}
-                        </span>
-                      ) : null}
-                      <PermissionDetails permissionSet={permissionSet} t={t} />
-                    </span>
-                  </label>
-                ))}
+                      t={t}
+                    >
+                      <details className="text-xs text-ctp-subtext0">
+                        <summary className="cursor-pointer text-ctp-blue">
+                          {t("oauth.consent.showIncludedScopes", {
+                            count: allowed.length,
+                          })}
+                        </summary>
+                        <ScopeLineList scopes={allowed} />
+                      </details>
+                    </ConsentRow>
+                  );
+                })}
               </section>
             ) : null}
             {restrictedScopes.length > 0 ||
             limitedSets.length > 0 ||
-            failedSets.length > 0 ? (
+            failedSets.length > 0 ||
+            rejectedScopes.length > 0 ? (
               <section className="grid gap-2 rounded border border-ctp-yellow/40 p-4">
                 <h3 className="font-mono text-xs font-semibold tracking-wide text-ctp-yellow uppercase">
                   {t("oauth.consent.unavailablePermissions")}
                 </h3>
+                {restrictedScopes.length > 0 || limitedSets.length > 0 ? (
+                  <UnavailableSubhead>
+                    {t("oauth.consent.unavailableLimited")}
+                  </UnavailableSubhead>
+                ) : null}
                 {restrictedScopes.map((scope) => (
-                  <div key={scope.scope} className="text-sm">
-                    <strong>{scope.display_name}</strong>
-                    <code className="ml-2 text-xs break-all text-ctp-overlay1">
-                      {scopeLabel(scope.scope)}
-                    </code>
-                  </div>
+                  <UnavailableItem
+                    key={scope.scope}
+                    name={localizedScope(scope, "name", granular, t)}
+                  >
+                    <ScopeLineList scopes={[scope]} />
+                  </UnavailableItem>
                 ))}
-                {limitedSets.flatMap((permissionSet) =>
-                  (permissionSet.expanded ?? [])
-                    .filter((scope) => scope.restricted)
-                    .map((scope) => (
-                      <div
-                        key={`${permissionSet.nsid}:${scope.scope}`}
-                        className="text-sm"
-                      >
-                        <strong>
-                          {permissionSet.title ||
-                            permissionSet.nsid ||
-                            permissionSet.include_scope}
-                        </strong>
-                        <code className="ml-2 text-xs break-all text-ctp-overlay1">
-                          {scopeLabel(scope.scope)}
-                        </code>
-                      </div>
-                    )),
-                )}
+                {limitedSets.map((permissionSet) => (
+                  <UnavailableItem
+                    key={permissionSet.include_scope}
+                    name={permissionSetName(permissionSet)}
+                  >
+                    <ScopeLineList
+                      scopes={permissionSet.expanded.filter(
+                        (scope) => scope.restricted,
+                      )}
+                    />
+                  </UnavailableItem>
+                ))}
+                {failedSets.length > 0 ? (
+                  <UnavailableSubhead>
+                    {t("oauth.consent.unavailableFailed")}
+                  </UnavailableSubhead>
+                ) : null}
                 {failedSets.map((failed) => (
-                  <div key={`${failed.aud}:${failed.nsid}`} className="text-sm">
-                    <strong>
-                      {failed.nsid}
-                      {failed.aud ? ` (${failed.aud})` : ""}
-                    </strong>
-                    <span className="ml-2 text-xs text-ctp-subtext0">
-                      {t(failureReasonKey(failed.reason))}
-                    </span>
-                  </div>
+                  <UnavailableItem
+                    key={`${failed.aud ?? ""}:${failed.nsid}`}
+                    name={`${failed.nsid}${failed.aud ? ` (${failed.aud})` : ""}`}
+                    literal
+                  >
+                    {t(unavailableReasonKey("setFailureReason", failed.reason))}
+                  </UnavailableItem>
+                ))}
+                {rejectedScopes.length > 0 ? (
+                  <UnavailableSubhead>
+                    {t("oauth.consent.unavailableRejected")}
+                  </UnavailableSubhead>
+                ) : null}
+                {rejectedScopes.map((rejected) => (
+                  <UnavailableItem
+                    key={rejected.scope}
+                    name={rejected.scope}
+                    literal
+                  >
+                    {t(
+                      unavailableReasonKey(
+                        "scopeRejectionReason",
+                        rejected.reason,
+                      ),
+                    )}
+                  </UnavailableItem>
                 ))}
               </section>
             ) : null}

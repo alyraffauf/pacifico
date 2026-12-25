@@ -665,6 +665,7 @@
       "unavailablePermissions": "不可用权限",
       "unavailableLimited": "受委托限制",
       "unavailableFailed": "加载失败",
+      "unavailableRejected": "未授予",
       "setPartiallyLimited": "您的委托设置限制了此权限包中的部分权限。“不可用权限”一节列出了未被允许的权限。",
       "setFailureReason": {
         "not_found": "找不到此权限包，无法授予。",
@@ -675,13 +676,20 @@
         "empty_permissions": "此权限包目前不授予任何权限。",
         "unknown": "此权限包无法授予。"
       },
-      "permTable": {
-        "data": "数据",
-        "create": "创建",
-        "update": "更新",
-        "delete": "删除",
-        "allData": "所有集合",
-        "apiAccess": "API 访问"
+      "scopeRejectionReason": {
+        "unrecognized": "此服务器无法识别该权限，因此无法授予。",
+        "not_registered": "该应用未注册此权限，因此无法授予。",
+        "unknown": "无法授予此权限。"
+      },
+      "resources": {
+        "atproto": "AT Protocol",
+        "transition": "过渡",
+        "account": "账户",
+        "identity": "身份",
+        "repo": "存储库",
+        "blob": "媒体",
+        "rpc": "API 访问",
+        "space": "空间"
       },
       "scopes": {
         "atproto": {

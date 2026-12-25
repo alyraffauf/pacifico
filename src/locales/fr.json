@@ -659,6 +659,7 @@
       "unavailablePermissions": "Permissions indisponibles",
       "unavailableLimited": "Limité par la délégation",
       "unavailableFailed": "Échec du chargement",
+      "unavailableRejected": "Non accordées",
       "setPartiallyLimited": "Votre délégation limite certaines permissions de cet ensemble. La section « Permissions indisponibles » indique lesquelles ont été refusées.",
       "setFailureReason": {
         "not_found": "Cet ensemble est introuvable et ne peut pas être accordé.",
@@ -669,13 +670,20 @@
         "empty_permissions": "Cet ensemble n'accorde actuellement aucune permission.",
         "unknown": "Cet ensemble ne peut pas être accordé."
       },
-      "permTable": {
-        "data": "Données",
-        "create": "Créer",
-        "update": "Modifier",
-        "delete": "Supprimer",
-        "allData": "Toutes les collections",
-        "apiAccess": "Accès API"
+      "scopeRejectionReason": {
+        "unrecognized": "Ce serveur ne reconnaît pas cette autorisation ; elle ne peut donc pas être accordée.",
+        "not_registered": "L'application n'a pas enregistré cette autorisation ; elle ne peut donc pas être accordée.",
+        "unknown": "Cette autorisation ne peut pas être accordée."
+      },
+      "resources": {
+        "atproto": "AT Protocol",
+        "transition": "Transition",
+        "account": "Compte",
+        "identity": "Identité",
+        "repo": "Dépôt",
+        "blob": "Médias",
+        "rpc": "Accès API",
+        "space": "Espaces"
       },
       "scopes": {
         "atproto": {

@@ -659,6 +659,7 @@
       "unavailablePermissions": "Unavailable permissions",
       "unavailableLimited": "Limited by delegation",
       "unavailableFailed": "Failed to load",
+      "unavailableRejected": "Not granted",
       "setPartiallyLimited": "Some permissions in this bundle are limited by your delegation; see \"Unavailable Permissions\" to find out which permissions weren't allowed.",
       "setFailureReason": {
         "not_found": "This bundle could not be found and cannot be granted.",
@@ -669,13 +670,20 @@
         "empty_permissions": "This bundle does not currently grant any permissions.",
         "unknown": "This bundle cannot be granted."
       },
-      "permTable": {
-        "data": "Data",
-        "create": "Create",
-        "update": "Update",
-        "delete": "Delete",
-        "allData": "All collections",
-        "apiAccess": "API access"
+      "scopeRejectionReason": {
+        "unrecognized": "This server does not recognize this permission, so it cannot be granted.",
+        "not_registered": "The application did not register this permission, so it cannot be granted.",
+        "unknown": "This permission cannot be granted."
+      },
+      "resources": {
+        "atproto": "AT Protocol",
+        "transition": "Transitional",
+        "account": "Account",
+        "identity": "Identity",
+        "repo": "Repository",
+        "blob": "Media",
+        "rpc": "API access",
+        "space": "Spaces"
       },
       "scopes": {
         "atproto": {
