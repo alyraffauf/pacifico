@@ -177,6 +177,8 @@
     "serverDid": "Server DID",
     "inviteCodeRequired": "Invite Code Required",
     "selfHostedDidWeb": "Self-Hosted DID:web",
+    "channelVerificationRequired": "Channel Verification Required",
+    "blobUploadLimit": "Blob Upload Limit",
     "enabled": "Enabled",
     "disabled": "Disabled",
     "contactSection": "Contact & Policies",

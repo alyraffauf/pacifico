@@ -145,6 +145,32 @@ describe("api façade", () => {
     expect(importInit?.body).toBe(car);
   });
 
+  it("strips the spec's leading dot from describeServer user domains", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<FetchCall>(async () =>
+        json({
+          did: "did:web:pds.test",
+          availableUserDomains: [".example.com", "plain.test"],
+          inviteCodeRequired: false,
+          channelVerificationRequired: true,
+          blobUploadLimit: 5_000_000,
+        }),
+      ),
+    );
+
+    const description = await api.describeServer();
+
+    expect(description.availableUserDomains).toEqual([
+      "example.com",
+      "plain.test",
+    ]);
+    expect(description).toMatchObject({
+      channelVerificationRequired: true,
+      blobUploadLimit: 5_000_000,
+    });
+  });
+
   it("returns a tightly sliced ArrayBuffer from getRepo", async () => {
     const source = new Uint8Array([9, 1, 2, 8]);
     const view = source.subarray(1, 3);

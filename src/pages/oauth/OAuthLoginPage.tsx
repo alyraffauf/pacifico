@@ -368,6 +368,10 @@ export function OAuthLoginPage() {
         <Field label="Handle or email">
           <Input
             value={username}
+            inputMode="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             onChange={(event) => {
               cancelAutomaticPasskey();
               setUsername(event.target.value);

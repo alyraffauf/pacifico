@@ -371,6 +371,10 @@ export function AdminPage() {
             <Field label={t("admin.search")}>
               <Input
                 value={query}
+                inputMode="url"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={t("admin.searchPlaceholder")}
               />

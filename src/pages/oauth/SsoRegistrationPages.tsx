@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { joinHandle, normalizeUserDomain } from "../../lib/handle-domain.ts";
 import { Link } from "react-router-dom";
 import { AuthLayout } from "../../components/AuthLayout.tsx";
 import {
@@ -197,7 +198,7 @@ export function SsoRegisterCompletePage() {
   const fullHandle =
     handle.includes(".") || !domain
       ? handle.trim()
-      : `${handle.trim()}.${domain.replace(/^\./, "")}`;
+      : joinHandle(handle, domain);
 
   useEffect(() => {
     if (!token) {
@@ -237,7 +238,9 @@ export function SsoRegisterCompletePage() {
         if (!active) return;
         setServer(description);
         setDomain(
-          description.availableUserDomains[0] ?? globalThis.location.hostname,
+          normalizeUserDomain(
+            description.availableUserDomains[0] ?? globalThis.location.hostname,
+          ),
         );
       })
       .catch(() => undefined);
@@ -280,7 +283,7 @@ export function SsoRegisterCompletePage() {
     try {
       const available = await readJson<{ available: boolean; reason?: string }>(
         await fetch(
-          `/oauth/sso/check-handle-available?${new URLSearchParams({ handle, domain })}`,
+          `/oauth/sso/check-handle-available?${new URLSearchParams({ handle, domain: normalizeUserDomain(domain) })}`,
         ),
       );
       if (!available.available)
@@ -370,6 +373,10 @@ export function SsoRegisterCompletePage() {
           <div className="grid grid-cols-[1fr_auto] gap-2">
             <Input
               value={handle}
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               minLength={3}
               onChange={(event) => setHandle(event.target.value)}
               required
@@ -380,11 +387,14 @@ export function SsoRegisterCompletePage() {
             >
               {(
                 server?.availableUserDomains ?? [globalThis.location.hostname]
-              ).map((value) => (
-                <option key={value} value={value}>
-                  .{value}
-                </option>
-              ))}
+              ).map((rawValue) => {
+                const value = normalizeUserDomain(rawValue);
+                return (
+                  <option key={value} value={value}>
+                    .{value}
+                  </option>
+                );
+              })}
             </Select>
           </div>
         </Field>
@@ -392,6 +402,10 @@ export function SsoRegisterCompletePage() {
           <Input
             type="email"
             value={email}
+            inputMode="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             onChange={(event) => setEmail(event.target.value)}
             required={channel === "email"}
           />

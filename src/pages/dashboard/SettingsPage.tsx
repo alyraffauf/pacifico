@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { joinHandle, normalizeUserDomain } from "../../lib/handle-domain.ts";
 import { useNavigate } from "react-router-dom";
 import { Alert, DashboardPage } from "../../components/ui.tsx";
 import { useAsync } from "../../hooks/useAsync.ts";
@@ -84,7 +85,9 @@ export function SettingsPage() {
     queueMicrotask(() => {
       setLegacyLogin(loaded.legacy.allowLegacyLogin);
       setSelectedDomain(
-        (current) => current || loaded.server?.availableUserDomains[0] || "",
+        (current) =>
+          current ||
+          normalizeUserDomain(loaded.server?.availableUserDomains[0] ?? ""),
       );
       const status = loaded.emailStatus;
       if (!status.pending) return;
@@ -185,7 +188,7 @@ export function SettingsPage() {
     const updated = await run(async () => {
       const nextHandle = customHandle
         ? handle.trim()
-        : `${handle.trim()}.${selectedDomain}`;
+        : joinHandle(handle, selectedDomain);
       await api.updateHandle(session.accessJwt, unsafeAsHandle(nextHandle));
       await refreshSession();
       setHandle("");
@@ -338,7 +341,9 @@ export function SettingsPage() {
     }
   }
 
-  const availableDomains = preferences.data?.server?.availableUserDomains ?? [];
+  const availableDomains = (
+    preferences.data?.server?.availableUserDomains ?? []
+  ).map(normalizeUserDomain);
   const canSaveHandle = Boolean(
     handle.trim() && (customHandle || selectedDomain),
   );

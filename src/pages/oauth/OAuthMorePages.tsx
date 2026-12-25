@@ -269,6 +269,10 @@ export function OAuthDelegationPage() {
         <Field label="Controller handle or DID">
           <Input
             value={controller}
+            inputMode="url"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             onChange={(event) => setController(event.target.value)}
             placeholder="@controller.example.com"
             required

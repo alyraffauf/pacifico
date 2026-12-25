@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { joinHandle, normalizeUserDomain } from "../lib/handle-domain.ts";
 import {
   Link,
   useLocation,
@@ -174,7 +175,7 @@ export function RegisterPage() {
         setForm((current) => ({
           ...current,
           domain:
-            current.domain ||
+            normalizeUserDomain(current.domain) ||
             result.availableUserDomains[0] ||
             getSiteHostname(),
         }));
@@ -230,14 +231,16 @@ export function RegisterPage() {
     step,
   ]);
   const checkedHandle = form.handle.trim();
-  const checkedDomain = form.domain.replace(/^\./, "");
-  const fullHandle = checkedHandle ? `${checkedHandle}.${checkedDomain}` : "";
+  const checkedDomain = normalizeUserDomain(form.domain);
+  const fullHandle = checkedHandle
+    ? joinHandle(checkedHandle, checkedDomain)
+    : "";
   const handleCheckKey =
     step === "info" &&
     checkedHandle &&
     !checkedHandle.includes(".") &&
     checkedDomain
-      ? `${checkedHandle}.${checkedDomain}`
+      ? joinHandle(checkedHandle, checkedDomain)
       : null;
   const handleAvailability: HandleAvailability =
     handleCheck && handleCheck.key === handleCheckKey

@@ -1,4 +1,5 @@
 import { IconCheck, IconCopy } from "@tabler/icons-react";
+import { normalizeUserDomain } from "../../lib/handle-domain.ts";
 import {
   useEffect,
   useRef,
@@ -198,6 +199,10 @@ export function SettingsSections({
                   <Input
                     ref={handleInput}
                     value={handle}
+                    inputMode="url"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     onChange={(event) => setHandle(event.target.value)}
                     autoComplete="username"
                     placeholder={t("settings.yourDomainPlaceholder")}
@@ -218,6 +223,10 @@ export function SettingsSections({
                       id="settings-handle"
                       ref={handleInput}
                       value={handle}
+                      inputMode="url"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
                       onChange={(event) => setHandle(event.target.value)}
                       autoComplete="username"
                       placeholder={t("settings.newHandlePlaceholder")}
@@ -226,17 +235,20 @@ export function SettingsSections({
                     />
                     <Select
                       aria-label={t("settings.domainSuffix")}
-                      value={selectedDomain}
+                      value={normalizeUserDomain(selectedDomain)}
                       onChange={(event) =>
                         setSelectedDomain(event.target.value)
                       }
                       disabled={saving || availableDomains.length === 0}
                     >
-                      {availableDomains.map((domain) => (
-                        <option key={domain} value={domain}>
-                          .{domain}
-                        </option>
-                      ))}
+                      {availableDomains.map((rawDomain) => {
+                        const domain = normalizeUserDomain(rawDomain);
+                        return (
+                          <option key={domain} value={domain}>
+                            .{domain}
+                          </option>
+                        );
+                      })}
                     </Select>
                   </div>
                 </div>
@@ -287,6 +299,10 @@ export function SettingsSections({
                   ref={emailInput}
                   type="email"
                   value={email}
+                  inputMode="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   onChange={(event) => changeEmailInput(event.target.value)}
                   onBlur={() => void checkEmailAvailability()}
                   autoComplete="email"

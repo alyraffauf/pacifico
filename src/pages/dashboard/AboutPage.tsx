@@ -17,6 +17,7 @@ import {
 import { useAsync } from "../../hooks/useAsync.ts";
 import { useSession } from "../../hooks/useSession.ts";
 import { api } from "../../lib/api.ts";
+import { formatByteSize } from "../../lib/format-bytes.ts";
 import { useTranslation } from "../../lib/i18n.ts";
 
 type AboutRow = { label: string; value: string; href?: string };
@@ -112,6 +113,20 @@ export function AboutPage() {
         {
           label: t("about.selfHostedDidWeb"),
           value: enabledDisabled(server?.selfHostedDidWebEnabled),
+        },
+        {
+          label: t("about.channelVerificationRequired"),
+          value: yesNo(server?.channelVerificationRequired),
+        },
+        {
+          label: t("about.blobUploadLimit"),
+          value:
+            server?.blobUploadLimit == null
+              ? unknown
+              : formatByteSize(
+                  server.blobUploadLimit,
+                  document.documentElement.lang || undefined,
+                ),
         },
         ...(stats
           ? [

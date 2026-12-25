@@ -204,6 +204,7 @@ export interface ServerDescription {
   telegramBotUsername?: string;
   discordBotUsername?: string;
   discordAppId?: string;
+  blobUploadLimit?: number;
 }
 
 export interface UpdateNotificationPrefsResponse {

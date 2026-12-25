@@ -493,6 +493,10 @@ export function DelegationPage({ apiClient = api }: DelegationPageProps = {}) {
               <Input
                 ref={identifierInput}
                 value={identifier}
+                inputMode="url"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 placeholder={t("delegation.controllerIdentifierPlaceholder")}
                 disabled={dialogBusy}
                 onChange={(event) => {
@@ -611,6 +615,10 @@ export function DelegationPage({ apiClient = api }: DelegationPageProps = {}) {
             <Input
               ref={handleInput}
               value={handle}
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               placeholder="name.example.com"
               autoComplete="off"
               disabled={dialogBusy}
@@ -622,6 +630,10 @@ export function DelegationPage({ apiClient = api }: DelegationPageProps = {}) {
             <Input
               type="email"
               value={email}
+              inputMode="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               autoComplete="email"
               disabled={dialogBusy}
               onChange={(event) => setEmail(event.target.value)}

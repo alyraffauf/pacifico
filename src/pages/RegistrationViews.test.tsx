@@ -93,4 +93,33 @@ describe("registration views", () => {
     fireEvent.click(screen.getByRole("button", { name: "I saved it" }));
     expect(onCredentialSaved).toHaveBeenCalledOnce();
   });
+
+  it("lists dot-prefixed server domains without the leading dot", () => {
+    render(
+      <MemoryRouter>
+        <AccountDetailsView
+          mode="passkey"
+          form={{ ...initialForm, domain: ".second.test" }}
+          setForm={vi.fn<
+            React.Dispatch<React.SetStateAction<RegistrationFormState>>
+          >()}
+          server={{ availableUserDomains: [".example.com", ".second.test"] }}
+          availableChannels={["email"]}
+          fullHandle="alice.example.com"
+          busy={false}
+          onModeChange={vi.fn<(mode: "passkey" | "password") => void>()}
+          onSubmit={vi.fn<React.FormEventHandler<HTMLFormElement>>()}
+        />
+      </MemoryRouter>,
+    );
+
+    const option = screen.getByRole("option", { name: "example.com" });
+    expect(option).toHaveValue("example.com");
+    expect(screen.getByLabelText("Domain")).toHaveValue("second.test");
+    expect(screen.getByLabelText("Handle")).toHaveAttribute("inputmode", "url");
+    expect(screen.getByLabelText("Email")).toHaveAttribute(
+      "inputmode",
+      "email",
+    );
+  });
 });

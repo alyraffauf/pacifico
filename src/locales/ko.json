@@ -177,6 +177,8 @@
     "serverDid": "서버 DID",
     "inviteCodeRequired": "초대 코드 필요",
     "selfHostedDidWeb": "자체 호스팅 DID:web",
+    "channelVerificationRequired": "채널 인증 필요",
+    "blobUploadLimit": "Blob 업로드 한도",
     "enabled": "활성화됨",
     "disabled": "비활성화됨",
     "contactSection": "연락처 및 정책",
