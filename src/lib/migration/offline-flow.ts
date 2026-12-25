@@ -1,3 +1,4 @@
+import { joinHandle } from "../handle-domain.ts";
 import type {
   AuthMethod,
   MigrationProgress,
@@ -292,7 +293,10 @@ export function createOfflineInboundMigrationFlow() {
     const serverInfo = await loadLocalServerInfo();
     const fullHandle = state.targetHandle.includes(".")
       ? state.targetHandle
-      : `${state.targetHandle}.${serverInfo.availableUserDomains[0]}`;
+      : joinHandle(
+          state.targetHandle,
+          serverInfo.availableUserDomains[0] ?? "",
+        );
 
     const createResult = await api.createAccountWithServiceAuth(
       serviceAuthToken,
@@ -321,7 +325,10 @@ export function createOfflineInboundMigrationFlow() {
     const serverInfo = await loadLocalServerInfo();
     const fullHandle = state.targetHandle.includes(".")
       ? state.targetHandle
-      : `${state.targetHandle}.${serverInfo.availableUserDomains[0]}`;
+      : joinHandle(
+          state.targetHandle,
+          serverInfo.availableUserDomains[0] ?? "",
+        );
 
     const createResult = await api.createPasskeyAccount(
       {

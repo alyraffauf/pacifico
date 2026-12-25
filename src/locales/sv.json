@@ -177,6 +177,8 @@
     "serverDid": "Server-DID",
     "inviteCodeRequired": "Inbjudningskod krävs",
     "selfHostedDidWeb": "Självhostad DID:web",
+    "channelVerificationRequired": "Kanalverifiering krävs",
+    "blobUploadLimit": "Gräns för blobuppladdning",
     "enabled": "Aktiverad",
     "disabled": "Inaktiverad",
     "contactSection": "Kontakt & policyer",

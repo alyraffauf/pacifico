@@ -1,4 +1,5 @@
 import type { Dispatch, FormEventHandler, SetStateAction } from "react";
+import { normalizeUserDomain } from "../lib/handle-domain.ts";
 import { Link } from "react-router-dom";
 import {
   ChannelVerificationPrompt,
@@ -109,6 +110,10 @@ export function AccountDetailsView({
         <Field label="Handle">
           <Input
             value={form.handle}
+            inputMode="url"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             onChange={(event) =>
               setForm({ ...form, handle: event.target.value })
             }
@@ -124,9 +129,14 @@ export function AccountDetailsView({
               setForm({ ...form, domain: event.target.value })
             }
           >
-            {server.availableUserDomains.map((domain) => (
-              <option key={domain}>{domain}</option>
-            ))}
+            {server.availableUserDomains.map((rawDomain) => {
+              const domain = normalizeUserDomain(rawDomain);
+              return (
+                <option key={domain} value={domain}>
+                  {domain}
+                </option>
+              );
+            })}
           </Select>
         </Field>
       </div>
@@ -184,6 +194,10 @@ export function AccountDetailsView({
           <Input
             type="email"
             value={form.email}
+            inputMode="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             onChange={(event) =>
               setForm({ ...form, email: event.target.value })
             }

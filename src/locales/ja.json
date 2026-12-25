@@ -177,6 +177,8 @@
     "serverDid": "サーバー DID",
     "inviteCodeRequired": "招待コードが必要",
     "selfHostedDidWeb": "セルフホスト DID:web",
+    "channelVerificationRequired": "チャネル認証が必須",
+    "blobUploadLimit": "Blob アップロード上限",
     "enabled": "有効",
     "disabled": "無効",
     "contactSection": "連絡先とポリシー",

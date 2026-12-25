@@ -177,6 +177,8 @@
     "serverDid": "服务器 DID",
     "inviteCodeRequired": "需要邀请码",
     "selfHostedDidWeb": "自托管 DID:web",
+    "channelVerificationRequired": "需要渠道验证",
+    "blobUploadLimit": "Blob 上传限制",
     "enabled": "启用",
     "disabled": "禁用",
     "contactSection": "联系方式与政策",

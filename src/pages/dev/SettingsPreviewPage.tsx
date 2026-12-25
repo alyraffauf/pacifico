@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { joinHandle } from "../../lib/handle-domain.ts";
 import { Alert, DashboardPage } from "../../components/ui.tsx";
 import {
   getInitialLocale,
@@ -55,7 +56,7 @@ export function SettingsPreviewPage() {
     event.preventDefault();
     const nextHandle = customHandle
       ? handle.trim()
-      : `${handle.trim()}.${selectedDomain}`;
+      : joinHandle(handle, selectedDomain);
     setSessionHandle(nextHandle);
     cancelHandleEditor();
     setNotice({ tone: "success", text: "Preview handle updated." });

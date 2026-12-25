@@ -1,5 +1,6 @@
 import { Client } from "@atcute/client";
 import { err, ok, type Result } from "./types/result.ts";
+import { normalizeUserDomain } from "./handle-domain.ts";
 import type {
   AccessToken,
   Did,
@@ -592,8 +593,16 @@ export const api = {
     );
   },
 
-  describeServer(): Promise<ServerDescription> {
-    return unwrapAtcute(client.get("com.atproto.server.describeServer"));
+  async describeServer(): Promise<ServerDescription> {
+    const description: ServerDescription = await unwrapAtcute(
+      client.get("com.atproto.server.describeServer"),
+    );
+    return {
+      ...description,
+      availableUserDomains: (description.availableUserDomains ?? []).map(
+        normalizeUserDomain,
+      ),
+    };
   },
 
   listRepos(limit?: number): Promise<ListReposResponse> {

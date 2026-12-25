@@ -197,4 +197,27 @@ describe("SettingsSections", () => {
     ).toBeInTheDocument();
     expect(screen.getByLabelText("settings.yourPassword")).toBeInTheDocument();
   });
+
+  it("shows dot-prefixed domain suffixes with a single dot", () => {
+    render(
+      <SettingsSections
+        {...props({
+          activeEditor: "handle",
+          selectedDomain: ".example.com",
+          availableDomains: [".example.com"],
+        })}
+      />,
+    );
+
+    expect(screen.getByRole("option", { name: ".example.com" })).toHaveValue(
+      "example.com",
+    );
+    expect(screen.queryByText("..example.com")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("combobox", { name: "settings.domainSuffix" }),
+    ).toHaveValue("example.com");
+    expect(
+      screen.getByRole("textbox", { name: "settings.newHandle" }),
+    ).toHaveAttribute("autocapitalize", "none");
+  });
 });

@@ -177,6 +177,8 @@
     "serverDid": "Palvelimen DID",
     "inviteCodeRequired": "Kutsukoodi vaaditaan",
     "selfHostedDidWeb": "Itse isännöity DID:web",
+    "channelVerificationRequired": "Kanavan vahvistus vaaditaan",
+    "blobUploadLimit": "Blobien latausraja",
     "enabled": "Käytössä",
     "disabled": "Pois käytöstä",
     "contactSection": "Yhteystiedot & käytännöt",

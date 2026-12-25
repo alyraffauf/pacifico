@@ -120,6 +120,10 @@ export function ResetPasswordPage() {
             <Input
               type="text"
               value={identifier}
+              inputMode="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               onChange={(event) => setIdentifier(event.target.value)}
               autoComplete="username"
               required
@@ -198,6 +202,10 @@ export function RequestPasskeyRecoveryPage() {
             <Input
               type="text"
               value={identifier}
+              inputMode="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               onChange={(event) => setIdentifier(event.target.value)}
               autoComplete="username"
               required
