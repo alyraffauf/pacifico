@@ -74,13 +74,25 @@ export function CommunicationPage({
 }: CommunicationPageProps = {}) {
   const session = useSession();
   const t = useTranslation();
+  // Bumped when a legacy login alerts write starts and when it ends (odd while
+  // one is in flight), so a load that overlaps a write cannot restore the
+  // value that write replaced.
+  const legacyLoginAlertsWrites = useRef(0);
   const loadCommunication = useCallback(async () => {
+    const writesBefore = legacyLoginAlertsWrites.current;
     const [prefs, server, history] = await Promise.all([
       apiClient.getNotificationPrefs(session.accessJwt),
       apiClient.describeServer(),
       apiClient.getNotificationHistory(session.accessJwt),
     ]);
-    return { prefs, server, history: history.notifications };
+    return {
+      prefs,
+      server,
+      history: history.notifications,
+      legacyLoginAlertsCurrent:
+        writesBefore % 2 === 0 &&
+        writesBefore === legacyLoginAlertsWrites.current,
+    };
   }, [apiClient, session.accessJwt]);
   const {
     data: communicationData,
@@ -123,7 +135,8 @@ export function CommunicationPage({
     setPreferredChannel(communicationData.prefs.preferredChannel);
     setUsernames(loadedUsernames);
     setSavedUsernames(loadedUsernames);
-    setLegacyLoginAlerts(communicationData.prefs.legacyLoginAlerts ?? true);
+    if (communicationData.legacyLoginAlertsCurrent)
+      setLegacyLoginAlerts(communicationData.prefs.legacyLoginAlerts ?? true);
     setVerifications([
       ...(!communicationData.prefs.discordVerified && loadedUsernames.discord
         ? [
@@ -279,7 +292,7 @@ export function CommunicationPage({
           ...getChangedMessagingUsernames(usernames, savedUsernames),
         },
       );
-      const required = result.verificationRequired
+      const required = (result.verificationRequired ?? [])
         .filter(isUsernameChannel)
         .map((channel) => ({
           channel,
@@ -308,6 +321,7 @@ export function CommunicationPage({
   }
 
   async function changeLegacyLoginAlerts(next: boolean) {
+    legacyLoginAlertsWrites.current += 1;
     setLegacyLoginAlerts(next);
     setBusy(true);
     setMessage(null);
@@ -324,6 +338,7 @@ export function CommunicationPage({
           caught instanceof ApiError ? caught.message : t("comms.failedToSave"),
       });
     } finally {
+      legacyLoginAlertsWrites.current += 1;
       setBusy(false);
     }
   }
@@ -546,25 +561,27 @@ export function CommunicationPage({
         </SettingsSection>
       </form>
 
-      <SettingsSection title={t("comms.securityAlerts")}>
-        <SettingsRow
-          label={t("comms.legacyLoginAlerts")}
-          value={
-            legacyLoginAlerts ? t("settings.enabled") : t("settings.disabled")
-          }
-          description={t("comms.legacyLoginAlertsDescription")}
-          action={
-            <SettingsSwitch
-              label={t("comms.legacyLoginAlerts")}
-              checked={legacyLoginAlerts}
-              disabled={busy}
-              onCheckedChange={(checked) =>
-                void changeLegacyLoginAlerts(checked)
-              }
-            />
-          }
-        />
-      </SettingsSection>
+      {loaded.prefs.legacyLoginAlerts === undefined ? null : (
+        <SettingsSection title={t("comms.securityAlerts")}>
+          <SettingsRow
+            label={t("comms.legacyLoginAlerts")}
+            value={
+              legacyLoginAlerts ? t("settings.enabled") : t("settings.disabled")
+            }
+            description={t("comms.legacyLoginAlertsDescription")}
+            action={
+              <SettingsSwitch
+                label={t("comms.legacyLoginAlerts")}
+                checked={legacyLoginAlerts}
+                disabled={busy}
+                onCheckedChange={(checked) =>
+                  void changeLegacyLoginAlerts(checked)
+                }
+              />
+            }
+          />
+        </SettingsSection>
+      )}
 
       <SettingsSection title={t("comms.messageHistory")}>
         {loaded.history.map((item) => (

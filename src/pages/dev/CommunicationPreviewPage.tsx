@@ -139,7 +139,9 @@ function createPreviewApi(
       ) {
         preferences = { ...preferences, preferredChannel };
       }
-      return { success: true, verificationRequired: changedChannels };
+      return changedChannels.length
+        ? { success: true, verificationRequired: changedChannels }
+        : { success: true };
     },
     async checkChannelVerified() {
       return { verified: false };

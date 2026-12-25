@@ -208,7 +208,7 @@ export interface ServerDescription {
 
 export interface UpdateNotificationPrefsResponse {
   success: boolean;
-  verificationRequired: string[];
+  verificationRequired?: string[];
 }
 
 export interface RepoInfo {

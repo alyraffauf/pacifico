@@ -68,10 +68,9 @@ describe("CommunicationPreviewPage", () => {
       "discord",
     );
     await user.click(saveButton);
-    await waitFor(() => expect(saveButton).toBeDisabled());
-    expect(
-      screen.getByRole("switch", { name: "Legacy login alerts" }),
-    ).toHaveAttribute("aria-checked", "false");
+    await waitFor(() => expect(toggle).toBeEnabled());
+    expect(screen.getByLabelText("Preferred channel")).toHaveValue("discord");
+    expect(toggle).toHaveAttribute("aria-checked", "false");
   });
 
   it("lets email-only accounts change legacy login alerts", async () => {
