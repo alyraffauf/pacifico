@@ -7,6 +7,7 @@ import {
   unsafeAsISODate,
   unsafeAsRefreshToken,
 } from "../../lib/types/branded.ts";
+import { READ_ONLY_SCOPES } from "../../lib/read-only-endpoints.ts";
 import type { AppPassword, Session } from "../../lib/types/api.ts";
 import {
   AppPasswordsPage,
@@ -35,13 +36,12 @@ function createPreviewApi(): AppPasswordsPageApi {
     {
       name: "Read-only analytics",
       createdAt: unsafeAsISODate("2026-08-29T09:15:00.000Z"),
-      scopes:
-        "rpc:app.bsky.*?aud=* rpc:chat.bsky.*?aud=* account:status?action=read",
+      scopes: READ_ONLY_SCOPES,
     },
     {
       name: "Posting bot",
       createdAt: unsafeAsISODate("2026-09-02T18:45:00.000Z"),
-      scopes: "repo:app.bsky.feed.post?action=create blob:*/*",
+      scopes: "atproto repo:app.bsky.feed.post?action=create blob:*/*",
       createdByController: "did:plc:previewcontroller",
     },
   ];

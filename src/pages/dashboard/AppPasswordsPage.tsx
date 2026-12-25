@@ -23,14 +23,21 @@ import { useSession } from "../../hooks/useSession.ts";
 import { api, ApiError } from "../../lib/api.ts";
 import { formatDate } from "../../lib/date.ts";
 import { useTranslation } from "../../lib/i18n.ts";
+import { READ_ONLY_SCOPES } from "../../lib/read-only-endpoints.ts";
 import type { AppPassword } from "../../lib/types/api.ts";
 
+// Tranquil PDS stores scopes as a ScopeSet and lists them in canonical form.
+// These presets are already canonical, so passwords created from them list
+// back with the same string.
 const scopePresets = {
   full: undefined,
-  readonly:
-    "rpc:app.bsky.*?aud=* rpc:chat.bsky.*?aud=* account:status?action=read",
-  posting: "repo:app.bsky.feed.post?action=create blob:*/*",
+  readonly: READ_ONLY_SCOPES,
+  posting: "atproto repo:app.bsky.feed.post?action=create blob:*/*",
 };
+
+// Tranquil PDS 0.9 stores a password created without scopes as the legacy
+// session scopes, so a "full" password lists back with this string.
+const fullAccessScopes = "atproto transition:generic transition:chat.bsky";
 
 type ScopePreset = keyof typeof scopePresets;
 
@@ -45,7 +52,7 @@ interface AppPasswordsPageProps {
 }
 
 function passwordScope(password: AppPassword): ScopePreset | "custom" {
-  if (!password.scopes) return "full";
+  if (!password.scopes || password.scopes === fullAccessScopes) return "full";
   if (password.scopes === scopePresets.readonly) return "readonly";
   if (password.scopes === scopePresets.posting) return "posting";
   return "custom";
