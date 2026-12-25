@@ -282,10 +282,13 @@ describe("OAuth consent", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("approves previously declined bundles that generic access already covers", async () => {
+  it("approves previously declined scopes and bundles that generic access already covers", async () => {
     const user = userEvent.setup();
     const fetchMock = renderConsent({
       ...consent,
+      scopes: consent.scopes.map((scope) =>
+        scope === multiCollectionScope ? { ...scope, granted: false } : scope,
+      ),
       permission_sets: [{ ...tangledSet, granted: false }],
     });
 
@@ -300,8 +303,11 @@ describe("OAuth consent", () => {
     const post = fetchMock.mock.calls.find(
       ([, init]) => init?.method === "POST",
     );
-    expect(JSON.parse(String(post?.[1]?.body)).approved_scopes).toContain(
-      "include:org.tangled.authFull",
+    expect(JSON.parse(String(post?.[1]?.body)).approved_scopes).toEqual(
+      expect.arrayContaining([
+        multiCollectionScope.scope,
+        "include:org.tangled.authFull",
+      ]),
     );
   });
 

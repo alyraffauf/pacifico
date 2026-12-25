@@ -88,7 +88,7 @@ export function normalizeConsentData(consent: ConsentData): ConsentData {
           display: {
             resource: scope.scope.split(/[:?]/)[0] ?? scope.scope,
             name: scope.scope,
-            lines: [{ name: scope.scope }],
+            lines: [{ name: scope.effective_scope ?? scope.scope }],
           },
         };
   return {
@@ -195,6 +195,7 @@ const granularResources = new Set([
   "rpc",
   "account",
   "identity",
+  "space",
 ]);
 
 /** Whether the request names permissions beyond the legacy atproto scopes. */

@@ -171,6 +171,20 @@ describe("OAuth consent display helpers", () => {
       },
     });
     expect(normalized.permission_sets?.[0]?.expanded).toEqual([]);
+
+    const narrowed = normalizeConsentData({
+      ...consent,
+      scopes: [
+        {
+          ...olderScope,
+          scope: "repo:app.bsky.feed.post?action=create&action=delete",
+          effective_scope: "repo:app.bsky.feed.post?action=create",
+        },
+      ],
+    });
+    expect(narrowed.scopes[0]?.display.lines).toEqual([
+      { name: "repo:app.bsky.feed.post?action=create" },
+    ]);
   });
 
   it("lists each line of a multi-collection scope once", () => {
@@ -213,6 +227,17 @@ describe("OAuth consent display helpers", () => {
     expect(hasGranularScopes({ ...legacyOnly, scopes: [postScope] })).toBe(
       true,
     );
+    expect(
+      hasGranularScopes({
+        ...legacyOnly,
+        scopes: [
+          consentScope("space:com.example.forum", {
+            resource: "space",
+            name: "forum",
+          }),
+        ],
+      }),
+    ).toBe(true);
     expect(
       hasGranularScopes({
         ...legacyOnly,
