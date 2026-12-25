@@ -368,6 +368,7 @@
     "revoke": "撤销",
     "revokeChoices": "撤销已记住的选择",
     "revokeChoicesFor": "撤销 {app} 已记住的选择",
+    "revokeSessionFor": "撤销 {created} 创建的 {app} 会话",
     "revokeConfirm": "撤销您对 {app} 已记住的选择？下次登录时将再次请求您的同意。",
     "choicesRevoked": "已撤销选择",
     "failedToRevoke": "撤销选择失败"

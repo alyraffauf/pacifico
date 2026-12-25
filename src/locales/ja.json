@@ -368,6 +368,7 @@
     "revoke": "取り消す",
     "revokeChoices": "記憶された選択を取り消す",
     "revokeChoicesFor": "{app} の記憶された選択を取り消す",
+    "revokeSessionFor": "{created} に作成された {app} のセッションを取り消す",
     "revokeConfirm": "{app} の記憶された選択を取り消しますか？次回のサインイン時に再度同意を求められます。",
     "choicesRevoked": "選択を取り消しました",
     "failedToRevoke": "選択の取り消しに失敗しました"

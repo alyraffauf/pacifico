@@ -368,6 +368,7 @@
     "revoke": "Återkalla",
     "revokeChoices": "Återkalla sparade val",
     "revokeChoicesFor": "Återkalla sparade val för {app}",
+    "revokeSessionFor": "Återkalla session för {app} skapad {created}",
     "revokeConfirm": "Återkalla dina sparade val för {app}? Appen ber om ditt samtycke igen nästa gång du loggar in.",
     "choicesRevoked": "Valen har återkallats",
     "failedToRevoke": "Kunde inte återkalla valen"

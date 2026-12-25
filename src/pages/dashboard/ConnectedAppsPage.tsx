@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ScopeList } from "../../components/ScopeList.tsx";
+import { SessionDetails } from "../../components/SessionDetails.tsx";
 import {
   Alert,
   Button,
@@ -16,7 +17,11 @@ import { api } from "../../lib/api.ts";
 import { logout } from "../../lib/auth.ts";
 import { formatDateTime } from "../../lib/date.ts";
 import { useTranslation } from "../../lib/i18n.ts";
-import type { ConnectedApp, SessionInfo } from "../../lib/types/api.ts";
+import type {
+  ConnectedApp,
+  ListConnectedAppsResponse,
+  SessionInfo,
+} from "../../lib/types/api.ts";
 
 export type ConnectedAppsPageApi = Pick<
   typeof api,
@@ -32,6 +37,21 @@ interface ConnectedAppsPageProps {
 type PendingRevocation =
   | { kind: "choices"; app: ConnectedApp }
   | { kind: "session"; app: ConnectedApp; session: SessionInfo };
+
+// The server lists an app only while it has remembered choices or sessions.
+function withApps(
+  data: ListConnectedAppsResponse | null,
+  update: (app: ConnectedApp) => ConnectedApp,
+): ListConnectedAppsResponse | null {
+  if (!data) return data;
+  return {
+    apps: data.apps
+      .map(update)
+      .filter(
+        (app) => app.rememberedScopes.length > 0 || app.sessions.length > 0,
+      ),
+  };
+}
 
 export function ConnectedAppsPage({
   apiClient = api,
@@ -68,9 +88,16 @@ export function ConnectedAppsPage({
     setMutationError(null);
     try {
       await apiClient.revokeAppChoices(session.accessJwt, app.clientId);
-      await resource.reload();
+      resource.setData((data) =>
+        withApps(data, (item) =>
+          item.clientId === app.clientId
+            ? { ...item, rememberedScopes: [] }
+            : item,
+        ),
+      );
       setPending(null);
       setMutationNotice(t("connectedApps.choicesRevoked"));
+      void resource.reload();
     } catch (caught) {
       setMutationError(
         caught instanceof Error
@@ -87,20 +114,25 @@ export function ConnectedAppsPage({
     setMutationError(null);
     try {
       await apiClient.revokeSession(session.accessJwt, sessionToRevoke.id);
+      resource.setData((data) =>
+        withApps(data, (item) => ({
+          ...item,
+          sessions: item.sessions.filter(
+            (other) => other.id !== sessionToRevoke.id,
+          ),
+        })),
+      );
       if (sessionToRevoke.isCurrent) {
         await signOut();
-        setPending(null);
-        if (onCurrentSessionRevoked) {
-          onCurrentSessionRevoked();
-          await resource.reload();
-        } else {
+        if (!onCurrentSessionRevoked) {
           navigate("/app/login", { replace: true });
+          return;
         }
-      } else {
-        await resource.reload();
-        setPending(null);
+        onCurrentSessionRevoked();
       }
+      setPending(null);
       setMutationNotice(t("sessions.sessionRevoked"));
+      void resource.reload();
     } catch (caught) {
       setMutationError(
         caught instanceof Error ? caught.message : t("sessions.failedToRevoke"),
@@ -134,22 +166,31 @@ export function ConnectedAppsPage({
     );
   }
 
-  const dialogOpen = pending !== null;
-  const dialogTitle =
-    pending?.kind === "choices"
-      ? t("connectedApps.revokeChoices")
-      : pending?.session.isCurrent
-        ? t("sessions.signOut")
-        : t("sessions.revoke");
-  const dialogDescription = pending
-    ? pending.kind === "choices"
-      ? t("connectedApps.revokeConfirm", { app: pending.app.clientName })
-      : t(
-          pending.session.isCurrent
-            ? "sessions.revokeCurrentConfirm"
-            : "sessions.revokeConfirm",
-        )
-    : undefined;
+  const dialog = (() => {
+    if (!pending) return null;
+    if (pending.kind === "choices") {
+      return {
+        title: t("connectedApps.revokeChoices"),
+        description: t("connectedApps.revokeConfirm", {
+          app: pending.app.clientName,
+        }),
+        confirmLabel: t("connectedApps.revoke"),
+      };
+    }
+    const label = t(
+      pending.session.isCurrent ? "sessions.signOut" : "sessions.revoke",
+    );
+    return {
+      title: label,
+      description: t(
+        pending.session.isCurrent
+          ? "sessions.revokeCurrentConfirm"
+          : "sessions.revokeConfirm",
+      ),
+      confirmLabel: label,
+    };
+  })();
+  const dialogOpen = dialog !== null;
 
   return (
     <DashboardPage title={title} description={description}>
@@ -221,28 +262,7 @@ export function ConnectedAppsPage({
                       ) : null}
                     </span>
                   }
-                  description={
-                    <>
-                      <span className="flex flex-wrap gap-x-2">
-                        <span>
-                          {t("sessions.created")}{" "}
-                          {formatDateTime(item.createdAt)}
-                        </span>
-                        <span>
-                          {t("sessions.expires")}{" "}
-                          {formatDateTime(item.expiresAt)}
-                        </span>
-                      </span>
-                      {item.scopes?.length ? (
-                        <div className="mt-2">
-                          <ScopeList
-                            scopes={item.scopes}
-                            label={t("sessions.scopes")}
-                          />
-                        </div>
-                      ) : null}
-                    </>
-                  }
+                  description={<SessionDetails session={item} />}
                   action={
                     <Button
                       type="button"
@@ -250,6 +270,14 @@ export function ConnectedAppsPage({
                       size="compact"
                       disabled={mutating}
                       aria-haspopup="dialog"
+                      aria-label={
+                        item.isCurrent
+                          ? undefined
+                          : t("connectedApps.revokeSessionFor", {
+                              app: app.clientName,
+                              created: formatDateTime(item.createdAt),
+                            })
+                      }
                       onClick={() =>
                         requestRevocation({
                           kind: "session",
@@ -272,8 +300,8 @@ export function ConnectedAppsPage({
 
       <SettingsDialog
         open={dialogOpen}
-        title={dialogTitle}
-        description={dialogDescription}
+        title={dialog?.title ?? ""}
+        description={dialog?.description}
         maxWidth="sm"
         closeDisabled={mutating}
         onClose={closeDialog}
@@ -284,8 +312,9 @@ export function ConnectedAppsPage({
           </div>
         ) : null}
         {pending?.kind === "session" ? (
-          <p className="mb-5 text-sm text-ctp-subtext0">
-            {pending.app.clientName}
+          <p className="mb-5 text-sm wrap-anywhere text-ctp-subtext0">
+            {pending.app.clientName} · {t("sessions.created")}{" "}
+            {formatDateTime(pending.session.createdAt)}
           </p>
         ) : null}
         <div className="flex flex-wrap justify-end gap-2">
@@ -310,9 +339,7 @@ export function ConnectedAppsPage({
               void revokeSession(pending.session);
             }}
           >
-            {pending?.kind === "choices"
-              ? t("connectedApps.revoke")
-              : dialogTitle}
+            {dialog?.confirmLabel}
           </Button>
         </div>
       </SettingsDialog>

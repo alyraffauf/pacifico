@@ -104,6 +104,30 @@ describe("api façade", () => {
     },
   );
 
+  it("lists connected apps and revokes remembered app choices", async () => {
+    const fetchMock = vi.fn<FetchCall>(async () =>
+      json({ apps: [], success: true }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const token = unsafeAsAccessToken("access");
+
+    await api.listConnectedApps(token);
+    await api.revokeAppChoices(token, "https://app.example/client.json");
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      "/xrpc/_account.listConnectedApps",
+    );
+    expect(fetchMock.mock.calls[0]?.[1]?.method ?? "GET").toBe("GET");
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(
+      "/xrpc/_account.revokeAppChoices",
+    );
+    const init = fetchMock.mock.calls[1]?.[1] as RequestInit;
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toEqual({
+      clientId: "https://app.example/client.json",
+    });
+  });
+
   it("keeps the extended account search handle query", async () => {
     const fetchMock = vi.fn<FetchCall>(async () => json({ accounts: [] }));
     vi.stubGlobal("fetch", fetchMock);

@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ScopeList } from "../../components/ScopeList.tsx";
+import { SessionDetails } from "../../components/SessionDetails.tsx";
 import {
   Alert,
   Button,
@@ -14,7 +14,6 @@ import { useAsync } from "../../hooks/useAsync.ts";
 import { useSession } from "../../hooks/useSession.ts";
 import { api } from "../../lib/api.ts";
 import { logout } from "../../lib/auth.ts";
-import { formatDateTime } from "../../lib/date.ts";
 import { useTranslation } from "../../lib/i18n.ts";
 import type { SessionInfo } from "../../lib/types/api.ts";
 
@@ -238,26 +237,7 @@ export function SessionsPage({
                   <SettingsTag>{sessionTypeLabel(item)}</SettingsTag>
                 </span>
               }
-              description={
-                <>
-                  <span className="flex flex-wrap gap-x-2">
-                    <span>
-                      {t("sessions.created")} {formatDateTime(item.createdAt)}
-                    </span>
-                    <span>
-                      {t("sessions.expires")} {formatDateTime(item.expiresAt)}
-                    </span>
-                  </span>
-                  {item.scopes?.length ? (
-                    <div className="mt-2">
-                      <ScopeList
-                        scopes={item.scopes}
-                        label={t("sessions.scopes")}
-                      />
-                    </div>
-                  ) : null}
-                </>
-              }
+              description={<SessionDetails session={item} />}
               action={
                 <Button
                   type="button"

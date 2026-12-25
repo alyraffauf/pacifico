@@ -174,14 +174,14 @@ export function SettingsSection({
           <h2
             id={titleId}
             className={joinClasses(
-              "font-mono text-sm font-semibold",
+              "font-mono text-sm font-semibold wrap-anywhere",
               tone === "danger" ? "text-ctp-red" : "text-ctp-text",
             )}
           >
             {title}
           </h2>
           {description ? (
-            <p className="mt-1 text-xs leading-5 break-words text-ctp-subtext0">
+            <p className="mt-1 text-xs leading-5 wrap-anywhere text-ctp-subtext0">
               {description}
             </p>
           ) : null}
@@ -467,14 +467,17 @@ function SettingsDialogContent({
         )}
       >
         <header className="flex shrink-0 items-start justify-between gap-4 border-b border-ctp-surface0 px-5 py-4">
-          <div>
-            <h2 id={titleId} className="font-mono text-lg font-semibold">
+          <div className="min-w-0">
+            <h2
+              id={titleId}
+              className="font-mono text-lg font-semibold wrap-anywhere"
+            >
               {title}
             </h2>
             {description ? (
               <p
                 id={descriptionId}
-                className="mt-1 text-sm leading-6 text-ctp-subtext0"
+                className="mt-1 text-sm leading-6 wrap-anywhere text-ctp-subtext0"
               >
                 {description}
               </p>

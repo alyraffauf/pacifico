@@ -368,6 +368,7 @@
     "revoke": "Revoke",
     "revokeChoices": "Revoke Remembered Choices",
     "revokeChoicesFor": "Revoke remembered choices for {app}",
+    "revokeSessionFor": "Revoke {app} session created {created}",
     "revokeConfirm": "Revoke your remembered choices for {app}? It will ask for your consent again the next time you sign in.",
     "choicesRevoked": "Choices revoked",
     "failedToRevoke": "Failed to revoke choices"

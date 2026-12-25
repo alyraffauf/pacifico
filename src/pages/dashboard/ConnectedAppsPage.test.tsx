@@ -148,11 +148,19 @@ describe("ConnectedAppsPage", () => {
     ]);
     renderPage(apiClient);
 
+    const revokeButton = await screen.findByRole("button", {
+      name: "Revoke remembered choices for Skywriter",
+    });
+    await user.click(revokeButton);
     await user.click(
-      await screen.findByRole("button", {
-        name: "Revoke remembered choices for Skywriter",
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Cancel",
       }),
     );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(apiClient.revokeAppChoices).not.toHaveBeenCalled();
+
+    await user.click(revokeButton);
     const dialog = screen.getByRole("dialog", {
       name: "Revoke Remembered Choices",
     });
@@ -161,6 +169,7 @@ describe("ConnectedAppsPage", () => {
     );
     await user.click(within(dialog).getByRole("button", { name: "Revoke" }));
 
+    expect(apiClient.revokeAppChoices).toHaveBeenCalledOnce();
     expect(apiClient.revokeAppChoices).toHaveBeenCalledWith(
       session.accessJwt,
       "https://skywriter.example/client-metadata.json",
@@ -205,11 +214,13 @@ describe("ConnectedAppsPage", () => {
     ]);
     renderPage(apiClient, { signOut });
 
-    const sessionButton = await screen.findByRole("button", {
-      name: "Revoke",
-    });
-    await user.click(sessionButton);
+    await user.click(
+      await screen.findByRole("button", {
+        name: /^Revoke Skywriter session created /,
+      }),
+    );
     const dialog = screen.getByRole("dialog", { name: "Revoke" });
+    expect(dialog).toHaveTextContent("Skywriter");
     await user.click(within(dialog).getByRole("button", { name: "Revoke" }));
 
     expect(apiClient.revokeSession).toHaveBeenCalledWith(
@@ -250,5 +261,91 @@ describe("ConnectedAppsPage", () => {
     );
     expect(signOut).toHaveBeenCalledOnce();
     expect(await screen.findByText("Login page")).toBeInTheDocument();
+  });
+
+  it("removes an app once its last session is revoked and nothing is remembered", async () => {
+    const user = userEvent.setup();
+    const apiClient = createApi([
+      { apps: [skywriter({ rememberedScopes: [] })] },
+      { apps: [] },
+    ]);
+    renderPage(apiClient);
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: /^Revoke Skywriter session created /,
+      }),
+    );
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Revoke",
+      }),
+    );
+
+    expect(await screen.findByText("Session revoked")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Skywriter" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps a revoked session hidden when the follow-up refresh fails", async () => {
+    const user = userEvent.setup();
+    const apiClient = createApi([
+      { apps: [skywriter()] },
+      new Error("Refresh failed"),
+    ]);
+    renderPage(apiClient);
+
+    await user.click(
+      await screen.findByRole("button", {
+        name: /^Revoke Skywriter session created /,
+      }),
+    );
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Revoke",
+      }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Refresh failed",
+    );
+    expect(
+      screen.queryByRole("button", {
+        name: /^Revoke Skywriter session created /,
+      }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("No active sessions found.")).toBeInTheDocument();
+  });
+
+  it("stays on the page when the host handles current-session revocation", async () => {
+    const user = userEvent.setup();
+    const signOut = vi.fn<() => Promise<unknown>>(async () => undefined);
+    const onCurrentSessionRevoked = vi.fn<() => void>();
+    const app = skywriter();
+    const apiClient = createApi([
+      {
+        apps: [
+          {
+            ...app,
+            sessions: [{ ...app.sessions[0], id: "current", isCurrent: true }],
+          },
+        ],
+      },
+      { apps: [skywriter({ sessions: [] })] },
+    ]);
+    renderPage(apiClient, { signOut, onCurrentSessionRevoked });
+
+    await user.click(await screen.findByRole("button", { name: "Sign Out" }));
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Sign Out",
+      }),
+    );
+
+    expect(signOut).toHaveBeenCalledOnce();
+    expect(onCurrentSessionRevoked).toHaveBeenCalledOnce();
+    expect(await screen.findByText("Session revoked")).toBeInTheDocument();
+    expect(screen.queryByText("Login page")).not.toBeInTheDocument();
   });
 });

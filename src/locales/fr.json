@@ -368,6 +368,7 @@
     "revoke": "Révoquer",
     "revokeChoices": "Révoquer les choix mémorisés",
     "revokeChoicesFor": "Révoquer les choix mémorisés pour {app}",
+    "revokeSessionFor": "Révoquer la session {app} créée le {created}",
     "revokeConfirm": "Révoquer vos choix mémorisés pour {app} ? L'application vous demandera à nouveau votre consentement lors de votre prochaine connexion.",
     "choicesRevoked": "Choix révoqués",
     "failedToRevoke": "Échec de la révocation des choix"
