@@ -203,8 +203,8 @@ describe("SettingsSections", () => {
       <SettingsSections
         {...props({
           activeEditor: "handle",
-          selectedDomain: ".example.com",
-          availableDomains: [".example.com"],
+          selectedDomain: ".second.test",
+          availableDomains: [".example.com", ".second.test"],
         })}
       />,
     );
@@ -215,7 +215,7 @@ describe("SettingsSections", () => {
     expect(screen.queryByText("..example.com")).not.toBeInTheDocument();
     expect(
       screen.getByRole("combobox", { name: "settings.domainSuffix" }),
-    ).toHaveValue("example.com");
+    ).toHaveValue("second.test");
     expect(
       screen.getByRole("textbox", { name: "settings.newHandle" }),
     ).toHaveAttribute("autocapitalize", "none");

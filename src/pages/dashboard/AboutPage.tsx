@@ -121,9 +121,12 @@ export function AboutPage() {
         {
           label: t("about.blobUploadLimit"),
           value:
-            server?.blobUploadLimit === undefined
+            server?.blobUploadLimit == null
               ? unknown
-              : formatByteSize(server.blobUploadLimit),
+              : formatByteSize(
+                  server.blobUploadLimit,
+                  document.documentElement.lang || undefined,
+                ),
         },
         ...(stats
           ? [

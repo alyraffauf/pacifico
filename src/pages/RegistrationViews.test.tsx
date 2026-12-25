@@ -99,11 +99,11 @@ describe("registration views", () => {
       <MemoryRouter>
         <AccountDetailsView
           mode="passkey"
-          form={initialForm}
+          form={{ ...initialForm, domain: ".second.test" }}
           setForm={vi.fn<
             React.Dispatch<React.SetStateAction<RegistrationFormState>>
           >()}
-          server={{ availableUserDomains: [".example.com"] }}
+          server={{ availableUserDomains: [".example.com", ".second.test"] }}
           availableChannels={["email"]}
           fullHandle="alice.example.com"
           busy={false}
@@ -115,7 +115,7 @@ describe("registration views", () => {
 
     const option = screen.getByRole("option", { name: "example.com" });
     expect(option).toHaveValue("example.com");
-    expect(screen.getByLabelText("Domain")).toHaveValue("example.com");
+    expect(screen.getByLabelText("Domain")).toHaveValue("second.test");
     expect(screen.getByLabelText("Handle")).toHaveAttribute("inputmode", "url");
     expect(screen.getByLabelText("Email")).toHaveAttribute(
       "inputmode",

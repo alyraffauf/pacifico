@@ -124,7 +124,7 @@ export function AccountDetailsView({
         </Field>
         <Field label="Domain">
           <Select
-            value={form.domain}
+            value={normalizeUserDomain(form.domain)}
             onChange={(event) =>
               setForm({ ...form, domain: event.target.value })
             }

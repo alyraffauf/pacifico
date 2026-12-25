@@ -368,7 +368,7 @@ export function OAuthLoginPage() {
         <Field label="Handle or email">
           <Input
             value={username}
-            inputMode="url"
+            inputMode="email"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}

@@ -24,6 +24,7 @@ import {
   createDPoPProof,
   type DPoPKeyPair,
 } from "./dpop.ts";
+import { normalizeUserDomain } from "../handle-domain.ts";
 import { refreshSourceOAuthToken } from "./oauth.ts";
 
 function apiLog(
@@ -439,10 +440,16 @@ export class AtprotoClient {
     return session;
   }
 
-  describeServer(): Promise<ServerDescription> {
-    return this.unwrapAtcute(
+  async describeServer(): Promise<ServerDescription> {
+    const description: ServerDescription = await this.unwrapAtcute(
       this.client.get("com.atproto.server.describeServer"),
     );
+    return {
+      ...description,
+      availableUserDomains: (description.availableUserDomains ?? []).map(
+        normalizeUserDomain,
+      ),
+    };
   }
 
   getServiceAuth(aud: string, lxm?: string): Promise<{ token: string }> {

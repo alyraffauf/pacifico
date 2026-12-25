@@ -41,6 +41,25 @@ describe("AtprotoClient transport", () => {
     );
   });
 
+  it("strips the spec's leading dot from describeServer user domains", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(
+        jsonResponse({
+          did: "did:web:pds.example",
+          availableUserDomains: [".pds.example"],
+          inviteCodeRequired: false,
+        }),
+      ),
+    );
+
+    const description = await new AtprotoClient(
+      "https://pds.example",
+    ).describeServer();
+
+    expect(description.availableUserDomains).toEqual(["pds.example"]);
+  });
+
   it("preserves XRPC error metadata", async () => {
     vi.stubGlobal(
       "fetch",

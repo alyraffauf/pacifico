@@ -5,5 +5,6 @@ export function normalizeUserDomain(domain: string): string {
 }
 
 export function joinHandle(name: string, domain: string): string {
-  return `${name.trim()}.${normalizeUserDomain(domain)}`;
+  const suffix = normalizeUserDomain(domain);
+  return suffix ? `${name.trim()}.${suffix}` : name.trim();
 }
