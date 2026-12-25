@@ -11,6 +11,7 @@ import type {
   NotificationHistoryItem,
   NotificationPrefs,
   Session,
+  VerificationChannel,
 } from "../../lib/types/api.ts";
 import {
   CommunicationPage,
@@ -57,7 +58,16 @@ const history: NotificationHistoryItem[] = [
   },
 ];
 
-function createPreviewApi(): CommunicationPageApi {
+const allChannels: VerificationChannel[] = [
+  "email",
+  "discord",
+  "telegram",
+  "signal",
+];
+
+function createPreviewApi(
+  availableCommsChannels: VerificationChannel[],
+): CommunicationPageApi {
   let preferences: NotificationPrefs = {
     preferredChannel: "email",
     email: unsafeAsEmail("alice@example.com"),
@@ -67,6 +77,7 @@ function createPreviewApi(): CommunicationPageApi {
     telegramVerified: false,
     signalUsername: null,
     signalVerified: false,
+    legacyLoginAlerts: true,
   };
 
   return {
@@ -78,7 +89,7 @@ function createPreviewApi(): CommunicationPageApi {
         availableUserDomains: [".pacifico.test"],
         inviteCodeRequired: false,
         did: "did:web:pacifico.test",
-        availableCommsChannels: ["email", "discord", "telegram", "signal"],
+        availableCommsChannels,
         discordBotUsername: "PacificoBot",
         discordAppId: "1234567890",
         telegramBotUsername: "pacifico_preview_bot",
@@ -113,6 +124,12 @@ function createPreviewApi(): CommunicationPageApi {
         };
         changedChannels.push("signal");
       }
+      if (updates.legacyLoginAlerts !== undefined) {
+        preferences = {
+          ...preferences,
+          legacyLoginAlerts: updates.legacyLoginAlerts,
+        };
+      }
       const preferredChannel = updates.preferredChannel;
       if (
         preferredChannel === "email" ||
@@ -139,8 +156,15 @@ function createPreviewApi(): CommunicationPageApi {
   };
 }
 
-export function CommunicationPreviewPage() {
-  const apiClient = useMemo(() => createPreviewApi(), []);
+export function CommunicationPreviewPage({
+  availableCommsChannels = allChannels,
+}: {
+  availableCommsChannels?: VerificationChannel[];
+} = {}) {
+  const apiClient = useMemo(
+    () => createPreviewApi(availableCommsChannels),
+    [availableCommsChannels],
+  );
 
   return (
     <DashboardPreview path="/app/dev/communication" session={previewSession}>

@@ -45,4 +45,48 @@ describe("CommunicationPreviewPage", () => {
       screen.getByRole("link", { name: "Open Telegram to verify" }),
     ).toBeInTheDocument();
   });
+
+  it("saves legacy login alerts immediately when toggled", async () => {
+    const user = userEvent.setup();
+    render(<CommunicationPreviewPage />);
+
+    const toggle = await screen.findByRole("switch", {
+      name: "Legacy login alerts",
+    });
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+    await user.click(toggle);
+
+    expect(
+      await screen.findByText("Communication preferences saved"),
+    ).toBeInTheDocument();
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+    const saveButton = screen.getByRole("button", { name: "Save" });
+    expect(saveButton).toBeDisabled();
+
+    await user.selectOptions(
+      screen.getByLabelText("Preferred channel"),
+      "discord",
+    );
+    await user.click(saveButton);
+    await waitFor(() => expect(saveButton).toBeDisabled());
+    expect(
+      screen.getByRole("switch", { name: "Legacy login alerts" }),
+    ).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("lets email-only accounts change legacy login alerts", async () => {
+    const user = userEvent.setup();
+    render(<CommunicationPreviewPage availableCommsChannels={["email"]} />);
+
+    const toggle = await screen.findByRole("switch", {
+      name: "Legacy login alerts",
+    });
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    await user.click(toggle);
+
+    expect(
+      await screen.findByText("Communication preferences saved"),
+    ).toBeInTheDocument();
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+  });
 });

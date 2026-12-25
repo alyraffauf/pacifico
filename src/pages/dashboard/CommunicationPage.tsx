@@ -21,6 +21,7 @@ import {
   SettingsItem,
   SettingsRow,
   SettingsSection,
+  SettingsSwitch,
   SettingsTag,
 } from "../../components/ui.tsx";
 import { useAsync } from "../../hooks/useAsync.ts";
@@ -99,6 +100,7 @@ export function CommunicationPage({
     telegram: "",
     signal: "",
   });
+  const [legacyLoginAlerts, setLegacyLoginAlerts] = useState(true);
   const [verifications, setVerifications] = useState<PendingVerification[]>([]);
   const [verificationDialogChannel, setVerificationDialogChannel] =
     useState<UsernameChannel | null>(null);
@@ -121,6 +123,7 @@ export function CommunicationPage({
     setPreferredChannel(communicationData.prefs.preferredChannel);
     setUsernames(loadedUsernames);
     setSavedUsernames(loadedUsernames);
+    setLegacyLoginAlerts(communicationData.prefs.legacyLoginAlerts ?? true);
     setVerifications([
       ...(!communicationData.prefs.discordVerified && loadedUsernames.discord
         ? [
@@ -294,6 +297,27 @@ export function CommunicationPage({
       await refreshAccountSession();
       await reloadCommunication();
     } catch (caught) {
+      setMessage({
+        tone: "error",
+        text:
+          caught instanceof ApiError ? caught.message : t("comms.failedToSave"),
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function changeLegacyLoginAlerts(next: boolean) {
+    setLegacyLoginAlerts(next);
+    setBusy(true);
+    setMessage(null);
+    try {
+      await apiClient.updateNotificationPrefs(session.accessJwt, {
+        legacyLoginAlerts: next,
+      });
+      setMessage({ tone: "success", text: t("comms.preferencesSaved") });
+    } catch (caught) {
+      setLegacyLoginAlerts(!next);
       setMessage({
         tone: "error",
         text:
@@ -521,6 +545,26 @@ export function CommunicationPage({
           ) : null}
         </SettingsSection>
       </form>
+
+      <SettingsSection title={t("comms.securityAlerts")}>
+        <SettingsRow
+          label={t("comms.legacyLoginAlerts")}
+          value={
+            legacyLoginAlerts ? t("settings.enabled") : t("settings.disabled")
+          }
+          description={t("comms.legacyLoginAlertsDescription")}
+          action={
+            <SettingsSwitch
+              label={t("comms.legacyLoginAlerts")}
+              checked={legacyLoginAlerts}
+              disabled={busy}
+              onCheckedChange={(checked) =>
+                void changeLegacyLoginAlerts(checked)
+              }
+            />
+          }
+        />
+      </SettingsSection>
 
       <SettingsSection title={t("comms.messageHistory")}>
         {loaded.history.map((item) => (
