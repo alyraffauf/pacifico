@@ -35,6 +35,12 @@ export type RegistrationAccount = {
   appPasswordName?: string;
 };
 
+export type HandleAvailability =
+  | { status: "idle" | "checking" | "available" }
+  | { status: "unavailable"; reason: string };
+
+export const IDLE_HANDLE_AVAILABILITY: HandleAvailability = { status: "idle" };
+
 export interface RegistrationFormState {
   handle: string;
   domain: string;
@@ -63,6 +69,7 @@ export function AccountDetailsView({
   server,
   availableChannels,
   fullHandle,
+  handleAvailability = IDLE_HANDLE_AVAILABILITY,
   busy,
   onSubmit,
   onModeChange,
@@ -75,6 +82,7 @@ export function AccountDetailsView({
   };
   availableChannels: VerificationChannel[];
   fullHandle: string;
+  handleAvailability?: HandleAvailability;
   busy: boolean;
   onSubmit: FormEventHandler<HTMLFormElement>;
   onModeChange: (mode: RegistrationMode) => void;
@@ -123,7 +131,10 @@ export function AccountDetailsView({
         </Field>
       </div>
       {fullHandle ? (
-        <p className="-mt-2 font-mono text-xs text-ctp-green">@{fullHandle}</p>
+        <HandleAvailabilityHint
+          fullHandle={fullHandle}
+          availability={handleAvailability}
+        />
       ) : null}
       {mode === "password" ? (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -236,6 +247,32 @@ export function AccountDetailsView({
         Sign in instead
       </Link>
     </form>
+  );
+}
+
+function HandleAvailabilityHint({
+  fullHandle,
+  availability,
+}: {
+  fullHandle: string;
+  availability: HandleAvailability;
+}) {
+  const tone =
+    availability.status === "unavailable"
+      ? "text-ctp-red"
+      : availability.status === "checking"
+        ? "text-ctp-overlay1"
+        : "font-mono text-ctp-green";
+  return (
+    <p className={`-mt-2 text-xs ${tone}`} aria-live="polite">
+      {availability.status === "unavailable"
+        ? availability.reason
+        : availability.status === "checking"
+          ? `Checking @${fullHandle}`
+          : availability.status === "available"
+            ? `@${fullHandle} is available`
+            : `@${fullHandle}`}
+    </p>
   );
 }
 

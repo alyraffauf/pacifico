@@ -284,7 +284,7 @@ export function SsoRegisterCompletePage() {
         ),
       );
       if (!available.available)
-        throw new Error(available.reason ?? "That handle is not available.");
+        throw new Error(available.reason || "That handle is not available.");
       const created = await readJson<RegistrationResult>(
         await fetch("/oauth/sso/complete-registration", {
           method: "POST",

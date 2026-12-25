@@ -5,7 +5,7 @@ import {
   hasBotVerification,
   useBotVerificationPolling,
 } from "../components/ChannelVerificationPrompt.tsx";
-import { Alert, Loading } from "../components/ui.tsx";
+import { Alert, Button, Loading } from "../components/ui.tsx";
 import { setSession } from "../lib/auth.ts";
 import { api, ApiError } from "../lib/api.ts";
 import {
@@ -20,6 +20,7 @@ import type {
   ServerDescription,
   VerificationChannel,
 } from "../lib/types/api.ts";
+import type { AccessToken, RefreshToken } from "../lib/types/branded.ts";
 import {
   unsafeAsDid,
   unsafeAsEmail,
@@ -41,6 +42,8 @@ import {
   CredentialView,
   DidSetupView,
   VerificationView,
+  IDLE_HANDLE_AVAILABILITY,
+  type HandleAvailability,
   type RegistrationAccount as Account,
   type RegistrationFormState,
   type RegistrationMode as Mode,
@@ -67,10 +70,40 @@ function restorePageStep(step: RegistrationStep): Step {
   return step;
 }
 
+const HANDLE_CHECK_DELAY_MS = 400;
+
+async function checkHandleAvailability(
+  handle: string,
+  domain: string,
+  signal: AbortSignal,
+): Promise<HandleAvailability> {
+  try {
+    const response = await fetch(
+      `/oauth/sso/check-handle-available?${new URLSearchParams({ handle, domain })}`,
+      { headers: { accept: "application/json" }, signal },
+    );
+    if (!response.ok) return { status: "idle" };
+    const data = (await response.json()) as {
+      available?: boolean;
+      reason?: string;
+    };
+    if (data.available === true) return { status: "available" };
+    if (data.available === false)
+      return {
+        status: "unavailable",
+        reason: data.reason || "That handle is already taken.",
+      };
+    return { status: "idle" };
+  } catch {
+    return { status: "idle" };
+  }
+}
+
 export function RegisterPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const requestUri = searchParams.get("request_uri") ?? undefined;
   const mode: Mode = location.pathname.includes("register-password")
     ? "password"
     : "passkey";
@@ -120,6 +153,10 @@ export function RegisterPage() {
   const [verificationCode, setVerificationCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [handleCheck, setHandleCheck] = useState<{
+    key: string;
+    availability: HandleAvailability;
+  } | null>(null);
 
   useEffect(() => {
     void api
@@ -186,6 +223,41 @@ export function RegisterPage() {
     () => (form.handle.trim() ? `${form.handle.trim()}.${form.domain}` : ""),
     [form.handle, form.domain],
   );
+  const checkedHandle = form.handle.trim();
+  const checkedDomain = form.domain.replace(/^\./, "");
+  const handleCheckKey =
+    step === "info" &&
+    checkedHandle &&
+    !checkedHandle.includes(".") &&
+    checkedDomain
+      ? `${checkedHandle}.${checkedDomain}`
+      : null;
+  const handleAvailability: HandleAvailability =
+    handleCheck && handleCheck.key === handleCheckKey
+      ? handleCheck.availability
+      : IDLE_HANDLE_AVAILABILITY;
+  useEffect(() => {
+    if (!handleCheckKey) return;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => {
+      setHandleCheck({
+        key: handleCheckKey,
+        availability: { status: "checking" },
+      });
+      void checkHandleAvailability(
+        checkedHandle,
+        checkedDomain,
+        controller.signal,
+      ).then((availability) => {
+        if (!controller.signal.aborted)
+          setHandleCheck({ key: handleCheckKey, availability });
+      });
+    }, HANDLE_CHECK_DELAY_MS);
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [checkedDomain, checkedHandle, handleCheckKey]);
   const availableChannels = server?.availableCommsChannels ?? ["email"];
   const usesBotVerification = hasBotVerification(form.channel);
 
@@ -216,6 +288,8 @@ export function RegisterPage() {
   function validate() {
     if (!form.handle.trim() || form.handle.includes("."))
       return "Enter only the part of the handle before the domain.";
+    if (handleAvailability.status === "unavailable")
+      return handleAvailability.reason;
     if (mode === "password" && form.password.length < 8)
       return "Use at least eight characters for the password.";
     if (mode === "password" && form.password !== form.confirmPassword)
@@ -299,6 +373,7 @@ export function RegisterPage() {
       discordUsername: form.discord.trim() || undefined,
       telegramUsername: form.telegram.trim() || undefined,
       signalUsername: form.signal.trim() || undefined,
+      requestUri,
     };
   }
 
@@ -326,7 +401,16 @@ export function RegisterPage() {
           },
           byodToken,
         );
-        setAccount({ did: result.did, handle: result.handle });
+        const nextAccount = { did: result.did, handle: result.handle };
+        setAccount(nextAccount);
+        if (result.verificationRequired === false) {
+          const tokens =
+            result.accessJwt && result.refreshJwt
+              ? { accessJwt: result.accessJwt, refreshJwt: result.refreshJwt }
+              : undefined;
+          await completeWithoutVerification(nextAccount, form.password, tokens);
+          return;
+        }
         setStep("verify");
       } else {
         const result = await api.createPasskeyAccount(
@@ -387,7 +471,6 @@ export function RegisterPage() {
   }
 
   async function finishOAuth(nextAccount: Account) {
-    const requestUri = searchParams.get("request_uri");
     if (!requestUri) {
       clearRegistrationState();
       navigate("/app/settings", { replace: true });
@@ -412,6 +495,16 @@ export function RegisterPage() {
       error_description?: string;
       error?: string;
     };
+    if (!response.ok && result.error === "login_required") {
+      clearRegistrationState();
+      navigate(
+        `/app/oauth/login?${new URLSearchParams({ request_uri: requestUri })}`,
+        {
+          replace: true,
+        },
+      );
+      return;
+    }
     if (!response.ok)
       throw new Error(
         result.error_description ??
@@ -423,8 +516,11 @@ export function RegisterPage() {
     else navigate("/app/settings", { replace: true });
   }
 
-  async function finishVerifiedAccount(auth: SessionState) {
-    if (!account) return;
+  async function finishVerifiedAccount(
+    auth: SessionState,
+    verifiedAccount: Account | null = account,
+  ) {
+    if (!verifiedAccount) return;
     setRegistrationSession({
       accessJwt: auth.accessJwt,
       refreshJwt: auth.refreshJwt,
@@ -441,7 +537,7 @@ export function RegisterPage() {
           generateDidDocument(
             form.externalDid.trim(),
             key,
-            account.handle,
+            verifiedAccount.handle,
             getPublicPdsEndpoint(server),
           ),
           null,
@@ -453,8 +549,38 @@ export function RegisterPage() {
     }
     if (form.didType === "web-external")
       await api.activateAccount(auth.accessJwt);
-    setSession({ ...account, ...auth });
-    await finishOAuth(account);
+    setSession({ ...verifiedAccount, ...auth });
+    await finishOAuth(verifiedAccount);
+  }
+
+  // Servers with the verification gate disabled return an already-verified
+  // account. Calling confirmSignup on it fails, so sign in and finish directly.
+  async function completeWithoutVerification(
+    nextAccount: Account,
+    credential: string | undefined,
+    tokens?: { accessJwt: AccessToken; refreshJwt: RefreshToken },
+  ) {
+    setBusy(true);
+    setError(null);
+    try {
+      if (!credential && !tokens)
+        throw new Error("The account credential is not available.");
+      const auth =
+        tokens && form.didType !== "web-external"
+          ? tokens
+          : await api.createSession(nextAccount.did, credential!);
+      await finishVerifiedAccount(auth, nextAccount);
+    } catch (caught) {
+      setError(message(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function continueAfterCredentialSaved() {
+    if (account && server?.channelVerificationRequired === false)
+      void completeWithoutVerification(account, account.appPassword);
+    else setStep("verify");
   }
 
   async function verify(event: React.FormEvent) {
@@ -523,6 +649,7 @@ export function RegisterPage() {
           server={server}
           availableChannels={availableChannels}
           fullHandle={fullHandle}
+          handleAvailability={handleAvailability}
           busy={busy}
           onSubmit={submitInfo}
           onModeChange={(nextMode) =>
@@ -546,7 +673,19 @@ export function RegisterPage() {
           }
         />
       ) : null}
-      {step === "creating" ? <Loading label="Creating account" /> : null}
+      {step === "creating" ? (
+        account && !busy && error ? (
+          <Button
+            onClick={() =>
+              void completeWithoutVerification(account, form.password)
+            }
+          >
+            Try again
+          </Button>
+        ) : (
+          <Loading label="Creating account" />
+        )
+      ) : null}
       {step === "passkey" || step === "app-password" ? (
         <CredentialView
           step={step}
@@ -555,7 +694,7 @@ export function RegisterPage() {
           account={account}
           busy={busy}
           onCreatePasskey={() => void createPasskey()}
-          onCredentialSaved={() => setStep("verify")}
+          onCredentialSaved={continueAfterCredentialSaved}
         />
       ) : null}
       {step === "verify" ? (
