@@ -195,6 +195,13 @@ describe("DidDocumentPage", () => {
     ],
     ["a wrapped document", JSON.stringify({ didDocument })],
     [
+      "a PDS service without an endpoint",
+      JSON.stringify({
+        ...didDocument,
+        service: [{ id: "#atproto_pds", type: "AtprotoPersonalDataServer" }],
+      }),
+    ],
+    [
       "an empty key fragment",
       JSON.stringify({
         ...didDocument,

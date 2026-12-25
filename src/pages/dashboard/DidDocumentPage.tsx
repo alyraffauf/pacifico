@@ -101,9 +101,12 @@ function buildDidDocumentUpdate(
   const atprotoService = document.service.find((service) =>
     service.id.endsWith("#atproto_pds"),
   );
-  const serviceEndpoint = atprotoService?.serviceEndpoint;
-  if (serviceEndpoint !== undefined && !isString(serviceEndpoint)) {
-    return null;
+  let serviceEndpoint: string | undefined;
+  if (atprotoService) {
+    if (!isString(atprotoService.serviceEndpoint)) {
+      return null;
+    }
+    serviceEndpoint = atprotoService.serviceEndpoint;
   }
   return {
     alsoKnownAs: document.alsoKnownAs,
