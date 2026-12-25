@@ -19,9 +19,11 @@ describe("i18n", () => {
     const switching = setLocale("ja");
     expect(switching).toBeInstanceOf(Promise);
     expect(translate("common.cancel")).toBe("Annuler");
+    expect(document.documentElement.lang).toBe("fr");
 
     await switching;
     expect(translate("common.cancel")).toBe("キャンセル");
+    expect(document.documentElement.lang).toBe("ja");
   });
 
   it("keeps the current messages while switching back to English", async () => {

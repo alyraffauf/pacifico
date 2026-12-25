@@ -146,35 +146,29 @@ function ScrollToTop() {
   return null;
 }
 
-// Routes that read the signed-in session. Every other route (the landing
-// page, registration, account recovery, and the /app/oauth/* flow) is
-// standalone and skips session restore, so opening a third-party OAuth flow
-// never races another tab's refresh token rotation.
-const SESSION_ROUTES = new Set([
-  "/app",
-  "/app/login",
-  "/app/verify",
-  "/app/act-as",
-  "/app/dashboard",
-  "/app/settings",
-  "/app/security",
-  "/app/sessions",
-  "/app/connected-apps",
-  "/app/app-passwords",
-  "/app/comms",
-  "/app/controllers",
-  "/app/invite-codes",
-  "/app/did-document",
-  "/app/admin",
-  "/app/about",
+// Standalone routes never read the signed-in session, so they skip session
+// restore: opening a third-party OAuth flow must not refresh tokens and race
+// another tab's rotation. Every other route restores, so a new dashboard page
+// works without being listed here.
+const STANDALONE_ROUTES = new Set([
+  "/",
+  "/app/register",
+  "/app/reset-password",
+  "/app/recover-passkey",
+  "/app/request-passkey-recovery",
 ]);
 
 function needsSessionRestore(pathname: string, search: string): boolean {
-  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
-  if (SESSION_ROUTES.has(path)) return true;
+  // React Router matches paths case-insensitively, so this must too.
+  const lower = pathname.toLowerCase();
+  const path = lower.length > 1 ? lower.replace(/\/+$/, "") : lower;
+  // The migration wizard is standalone and handles its own OAuth callback.
   if (path === "/app/migrate") return false;
+  if (!STANDALONE_ROUTES.has(path) && !path.startsWith("/app/oauth/")) {
+    return true;
+  }
   const params = new URLSearchParams(search);
-  return params.has("code") && params.has("state");
+  return Boolean(params.get("code") && params.get("state"));
 }
 
 export default function App() {

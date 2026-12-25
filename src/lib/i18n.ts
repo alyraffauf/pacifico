@@ -76,9 +76,11 @@ async function loadLocale(locale: SupportedLocale): Promise<void> {
     const messages = (await localeLoaders[locale]()).default;
     if (locale !== activeLocale) return;
     activeMessages = messages;
+    document.documentElement.lang = locale;
   } catch {
     if (locale !== activeLocale) return;
     activeMessages = english;
+    document.documentElement.lang = "en";
   }
   notifyLocaleChanged();
 }
@@ -93,7 +95,6 @@ export function getInitialLocale(): SupportedLocale {
 
 export async function initializeI18n(): Promise<void> {
   activeLocale = getInitialLocale();
-  document.documentElement.lang = activeLocale;
   await loadLocale(activeLocale);
 }
 
@@ -102,7 +103,6 @@ export async function initializeI18n(): Promise<void> {
 export function setLocale(locale: SupportedLocale): Promise<void> {
   activeLocale = locale;
   localStorage.setItem(LOCALE_STORAGE_KEY, locale);
-  document.documentElement.lang = locale;
   return loadLocale(locale);
 }
 

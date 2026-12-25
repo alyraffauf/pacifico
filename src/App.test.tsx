@@ -22,6 +22,9 @@ vi.mock("./pages/AccountRecoveryPages.tsx", () => ({
   RequestPasskeyRecoveryPage: () => <p>recover page</p>,
   ResetPasswordPage: () => <p>recover page</p>,
 }));
+vi.mock("./pages/MigrationPage.tsx", () => ({
+  MigrationPage: () => <p>migrate page</p>,
+}));
 vi.mock("./pages/oauth/OAuthLoginPage.tsx", () => ({
   OAuthLoginPage: () => <p>oauth page</p>,
 }));
@@ -62,6 +65,8 @@ describe("App session restore", () => {
     ["/app/request-passkey-recovery", "recover page"],
     ["/app/oauth/login?request_uri=urn:test", "oauth page"],
     ["/app/oauth/consent?request_uri=urn:test", "oauth page"],
+    ["/app/migrate?code=abc&state=xyz", "migrate page"],
+    ["/app/oauth/consent?code=&state=xyz", "oauth page"],
   ])("does not restore the session on %s", async (path, text) => {
     renderAt(path);
 
@@ -89,9 +94,12 @@ describe("App session restore", () => {
     expect(initAuth).toHaveBeenCalledTimes(1);
   });
 
-  it("restores the session on dashboard routes", () => {
-    renderAt("/app/settings");
+  it.each(["/app/settings", "/app/Settings/", "/app/", "/app/missing"])(
+    "restores the session on dashboard route %s",
+    (path) => {
+      renderAt(path);
 
-    expect(initAuth).toHaveBeenCalledTimes(1);
-  });
+      expect(initAuth).toHaveBeenCalledTimes(1);
+    },
+  );
 });
