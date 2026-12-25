@@ -295,7 +295,7 @@ export function VerifyPage() {
           <Button disabled={submitting}>
             {submitting ? "Working" : "Verify"}
           </Button>
-          {mode === "signup" || (mode === "token" && tokenDid) ? (
+          {mode === "signup" || resendDid ? (
             <Button
               type="button"
               variant="secondary"

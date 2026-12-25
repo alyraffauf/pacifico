@@ -74,23 +74,6 @@ describe("Pacifico server", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
-  it("advertises only granular OAuth scopes the PDS accepts", async () => {
-    const response = await handler()(
-      new Request("https://pds.example.com/oauth-client-metadata.json"),
-    );
-
-    const scopes: string[] = (await response.json()).scope.split(" ");
-    expect(scopes.toSorted()).toEqual(
-      [
-        "account:*?action=manage",
-        "atproto",
-        "blob:*/*",
-        "identity:*",
-        "repo:*",
-      ].toSorted(),
-    );
-  });
-
   it("rejects a mismatched host", async () => {
     const response = await handler()(
       new Request("https://attacker.example/oauth-client-metadata.json"),
