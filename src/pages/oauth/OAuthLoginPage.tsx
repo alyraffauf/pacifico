@@ -1,9 +1,10 @@
 import { IconKey, IconLogin2 } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AuthLayout } from "../../components/AuthLayout.tsx";
 import { Alert, Button, Field, Input } from "../../components/ui.tsx";
 import { readJson, requestParameter } from "../../lib/http.ts";
+import { ensureRequestUri } from "../../lib/oauth.ts";
 import {
   getAuthorizationDestination,
   type AuthorizationResult,
@@ -41,62 +42,30 @@ export function OAuthLoginPage() {
     initialError === "account_not_verified",
   );
   const [submitting, setSubmitting] = useState(false);
+  // Synchronous guard against double submission; `submitting` only updates on
+  // the next render.
+  const busyRef = useRef(false);
+  const automaticPasskeyRef = useRef<AbortController | null>(null);
+  const automaticPasskeyStartRef = useRef<Promise<Response> | null>(null);
+  const bootstrapStartedRef = useRef(false);
 
-  useEffect(() => {
-    if (!requestUri) return;
-    void fetch(
-      `/oauth/authorize?request_uri=${encodeURIComponent(requestUri)}`,
-      { headers: { Accept: "application/json" } },
-    )
-      .then((response) =>
-        readJson<{ login_hint?: string; client_name?: string }>(response),
-      )
-      .then((data) => {
-        if (data.login_hint) setUsername(data.login_hint);
-        if (data.client_name) setClientName(data.client_name);
-      })
-      .catch(() => undefined);
-    void fetch("/oauth/sso/providers")
-      .then((response) => readJson<{ providers?: Provider[] }>(response))
-      .then((data) =>
-        setProviders(
-          [...(data.providers ?? [])].sort((left, right) =>
-            left.name.localeCompare(right.name),
-          ),
-        ),
-      )
-      .catch(() => setProviders([]));
-  }, [requestUri]);
+  function cancelAutomaticPasskey() {
+    automaticPasskeyRef.current?.abort();
+  }
 
-  useEffect(() => {
-    const identifier = username.trim();
-    if (!requestUri || identifier.length < 3) return;
+  function beginSubmission(): boolean {
+    if (busyRef.current) return false;
+    busyRef.current = true;
+    setSubmitting(true);
+    setError(null);
+    setVerificationResent(false);
+    return true;
+  }
 
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => {
-      void fetch(
-        `/oauth/security-status?identifier=${encodeURIComponent(identifier)}`,
-        {
-          signal: controller.signal,
-        },
-      )
-        .then((response) =>
-          readJson<{ isDelegated?: boolean; did?: string }>(response),
-        )
-        .then((status) => {
-          if (!status.isDelegated || !status.did) return;
-          navigate(
-            `/app/oauth/delegation?request_uri=${encodeURIComponent(requestUri)}&delegated_did=${encodeURIComponent(status.did)}`,
-          );
-        })
-        .catch(() => undefined);
-    }, 500);
-
-    return () => {
-      window.clearTimeout(timeout);
-      controller.abort();
-    };
-  }, [navigate, requestUri, username]);
+  function endSubmission() {
+    busyRef.current = false;
+    setSubmitting(false);
+  }
 
   function storePendingVerification(result: AuthorizationResponse) {
     if (!result.did) return;
@@ -121,7 +90,7 @@ export function OAuthLoginPage() {
     if (result.error === "account_not_verified") {
       storePendingVerification(result);
       setVerificationResent(true);
-      setSubmitting(false);
+      endSubmission();
       return null;
     }
 
@@ -144,10 +113,9 @@ export function OAuthLoginPage() {
 
   async function submitPassword(event: React.FormEvent) {
     event.preventDefault();
+    cancelAutomaticPasskey();
     if (!requestUri) return setError("The authorization request is missing.");
-    setSubmitting(true);
-    setError(null);
-    setVerificationResent(false);
+    if (!beginSubmission()) return;
     try {
       const response = await fetch("/oauth/authorize", {
         method: "POST",
@@ -166,17 +134,35 @@ export function OAuthLoginPage() {
       if (result) finishAuthorization(result);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Sign-in failed.");
-      setSubmitting(false);
+      endSubmission();
     }
   }
 
-  async function submitPasskey() {
-    if (!requestUri) return setError("The authorization request is missing.");
-    setSubmitting(true);
-    setError(null);
-    setVerificationResent(false);
+  /**
+   * Passkey sign-in. With `automaticSignal` this is the silent prompt started
+   * on arrival: it does not lock the form or report errors until the user
+   * returns a credential, and any user interaction aborts it.
+   */
+  async function submitPasskey(automaticSignal?: AbortSignal) {
+    const automatic = automaticSignal !== undefined;
+    if (automatic && busyRef.current) return;
+    if (!requestUri) {
+      if (!automatic) setError("The authorization request is missing.");
+      return;
+    }
+    if (!automatic) {
+      cancelAutomaticPasskey();
+      if (!beginSubmission()) return;
+    }
+    let ownsSubmission = !automatic;
+    let startRequest: Promise<Response> | undefined;
     try {
-      const startResponse = await fetch("/oauth/passkey/start", {
+      // A manual request must start after the automatic challenge is written,
+      // otherwise the automatic response could supersede the manual challenge.
+      if (!automatic && automaticPasskeyStartRef.current)
+        await automaticPasskeyStartRef.current.catch(() => undefined);
+      const identifier = username.trim();
+      startRequest = fetch("/oauth/passkey/start", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -184,16 +170,25 @@ export function OAuthLoginPage() {
         },
         body: JSON.stringify({
           request_uri: requestUri,
-          ...(username.trim() ? { identifier: username.trim() } : {}),
+          ...(!automatic && identifier ? { identifier } : {}),
         }),
       });
+      if (automatic) automaticPasskeyStartRef.current = startRequest;
+      const startResponse = await startRequest;
+      if (automatic && (automaticSignal.aborted || !startResponse.ok)) return;
       const start = await readAuthorizationResponse(startResponse);
-      if (!start) return;
+      if (!start || automaticSignal?.aborted) return;
       const credential = (await navigator.credentials.get({
         publicKey: prepareRequestOptions(
           start.options as WebAuthnRequestOptionsResponse,
         ),
+        ...(automatic ? { signal: automaticSignal } : {}),
       })) as PublicKeyCredential | null;
+      if (automatic) {
+        if (automaticSignal.aborted || !credential || !beginSubmission())
+          return;
+        ownsSubmission = true;
+      }
       if (!credential) throw new Error("Passkey sign-in was cancelled.");
       const finishResponse = await fetch("/oauth/passkey/finish", {
         method: "POST",
@@ -206,19 +201,27 @@ export function OAuthLoginPage() {
           credential: serializeAssertionResponse(credential),
         }),
       });
+      // The user moved on (typed, was redirected, or left) while the
+      // automatic credential was being verified.
+      if (automaticSignal?.aborted) return endSubmission();
       const result = await readAuthorizationResponse(finishResponse);
       if (result) finishAuthorization(result);
     } catch (caught) {
+      if (!ownsSubmission) return;
       setError(
         caught instanceof Error ? caught.message : "Passkey sign-in failed.",
       );
-      setSubmitting(false);
+      endSubmission();
+    } finally {
+      if (automatic && automaticPasskeyStartRef.current === startRequest)
+        automaticPasskeyStartRef.current = null;
     }
   }
 
   async function submitSso(provider: string) {
+    cancelAutomaticPasskey();
     if (!requestUri) return setError("The authorization request is missing.");
-    setSubmitting(true);
+    if (!beginSubmission()) return;
     try {
       const result = await readJson<{ redirect_url?: string }>(
         await fetch("/oauth/sso/initiate", {
@@ -241,9 +244,99 @@ export function OAuthLoginPage() {
       setError(
         caught instanceof Error ? caught.message : "SSO sign-in failed.",
       );
-      setSubmitting(false);
+      endSubmission();
     }
   }
+
+  const startAutomaticPasskey = useEffectEvent((signal: AbortSignal) => {
+    void submitPasskey(signal);
+  });
+
+  useEffect(() => {
+    if (!requestUri) {
+      // StrictMode re-runs this effect in development; a second PAR request
+      // would overwrite the saved OAuth state the first redirect depends on.
+      if (bootstrapStartedRef.current) return;
+      bootstrapStartedRef.current = true;
+      void ensureRequestUri("").catch((caught: unknown) =>
+        setError(
+          caught instanceof Error
+            ? caught.message
+            : "Could not start the authorization request.",
+        ),
+      );
+      return;
+    }
+    const automaticPasskey = new AbortController();
+    automaticPasskeyRef.current = automaticPasskey;
+    void fetch(
+      `/oauth/authorize?request_uri=${encodeURIComponent(requestUri)}`,
+      { headers: { Accept: "application/json" } },
+    )
+      .then((response) =>
+        readJson<{
+          login_hint?: string;
+          client_name?: string;
+          auto_prompt_passkey?: boolean;
+        }>(response),
+      )
+      .then((data) => {
+        const loginHint = data.login_hint;
+        if (loginHint) setUsername((current) => current || loginHint);
+        if (data.client_name) setClientName(data.client_name);
+        if (
+          data.auto_prompt_passkey === true &&
+          !automaticPasskey.signal.aborted &&
+          !initialError &&
+          globalThis.PublicKeyCredential &&
+          typeof navigator.credentials?.get === "function"
+        )
+          startAutomaticPasskey(automaticPasskey.signal);
+      })
+      .catch(() => undefined);
+    void fetch("/oauth/sso/providers")
+      .then((response) => readJson<{ providers?: Provider[] }>(response))
+      .then((data) =>
+        setProviders(
+          [...(data.providers ?? [])].sort((left, right) =>
+            left.name.localeCompare(right.name),
+          ),
+        ),
+      )
+      .catch(() => setProviders([]));
+    return () => automaticPasskey.abort();
+  }, [initialError, requestUri]);
+
+  useEffect(() => {
+    const identifier = username.trim();
+    if (!requestUri || identifier.length < 3) return;
+
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      void fetch(
+        `/oauth/security-status?identifier=${encodeURIComponent(identifier)}`,
+        {
+          signal: controller.signal,
+        },
+      )
+        .then((response) =>
+          readJson<{ isDelegated?: boolean; did?: string }>(response),
+        )
+        .then((status) => {
+          if (!status.isDelegated || !status.did) return;
+          automaticPasskeyRef.current?.abort();
+          navigate(
+            `/app/oauth/delegation?request_uri=${encodeURIComponent(requestUri)}&delegated_did=${encodeURIComponent(status.did)}`,
+          );
+        })
+        .catch(() => undefined);
+    }, 500);
+
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [navigate, requestUri, username]);
 
   return (
     <AuthLayout
@@ -275,7 +368,10 @@ export function OAuthLoginPage() {
         <Field label="Handle or email">
           <Input
             value={username}
-            onChange={(event) => setUsername(event.target.value)}
+            onChange={(event) => {
+              cancelAutomaticPasskey();
+              setUsername(event.target.value);
+            }}
             autoComplete="username"
             required
           />
@@ -330,7 +426,10 @@ export function OAuthLoginPage() {
           <Button
             type="button"
             variant="ghost"
-            onClick={() => window.location.assign("/")}
+            onClick={() => {
+              cancelAutomaticPasskey();
+              window.location.assign("/");
+            }}
           >
             Cancel
           </Button>
