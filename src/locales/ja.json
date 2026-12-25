@@ -663,8 +663,10 @@
       "permissionSets": "権限バンドル",
       "showIncludedScopes": "含まれる権限を表示 ({count})",
       "unavailablePermissions": "利用できない権限",
+      "supersededNote": "transition:generic に含まれています",
       "unavailableLimited": "委任による制限",
       "unavailableFailed": "読み込み失敗",
+      "unavailableRejected": "付与されない権限",
       "setPartiallyLimited": "このバンドルの一部の権限は委任設定により制限されています。許可されなかった権限は「利用できない権限」で確認できます。",
       "setFailureReason": {
         "not_found": "このバンドルは見つからないため、付与できません。",
@@ -675,13 +677,20 @@
         "empty_permissions": "このバンドルは現在、権限を付与しません。",
         "unknown": "このバンドルは付与できません。"
       },
-      "permTable": {
-        "data": "データ",
-        "create": "作成",
-        "update": "更新",
-        "delete": "削除",
-        "allData": "すべてのコレクション",
-        "apiAccess": "API アクセス"
+      "scopeRejectionReason": {
+        "unrecognized": "このサーバーはこの権限を認識できないため、付与できません。",
+        "not_registered": "アプリがこの権限を登録していないため、付与できません。",
+        "unknown": "この権限は付与できません。"
+      },
+      "resources": {
+        "atproto": "AT Protocol",
+        "transition": "移行",
+        "account": "アカウント",
+        "identity": "アイデンティティ",
+        "repo": "リポジトリ",
+        "blob": "メディア",
+        "rpc": "API アクセス",
+        "space": "スペース"
       },
       "scopes": {
         "atproto": {

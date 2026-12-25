@@ -663,8 +663,10 @@
       "permissionSets": "Behörighetspaket",
       "showIncludedScopes": "Visa inkluderade behörigheter ({count})",
       "unavailablePermissions": "Otillgängliga behörigheter",
+      "supersededNote": "Täcks redan av transition:generic",
       "unavailableLimited": "Begränsad av delegering",
       "unavailableFailed": "Kunde inte laddas",
+      "unavailableRejected": "Beviljas inte",
       "setPartiallyLimited": "Din delegering begränsar vissa behörigheter i paketet. Avsnittet \"Otillgängliga behörigheter\" visar vilka som nekades.",
       "setFailureReason": {
         "not_found": "Paketet hittades inte och kan inte beviljas.",
@@ -675,13 +677,20 @@
         "empty_permissions": "Paketet beviljar för närvarande inga behörigheter.",
         "unknown": "Paketet kan inte beviljas."
       },
-      "permTable": {
-        "data": "Data",
-        "create": "Skapa",
-        "update": "Uppdatera",
-        "delete": "Radera",
-        "allData": "Alla samlingar",
-        "apiAccess": "API-åtkomst"
+      "scopeRejectionReason": {
+        "unrecognized": "Servern känner inte igen den här behörigheten, så den kan inte beviljas.",
+        "not_registered": "Appen registrerade inte den här behörigheten, så den kan inte beviljas.",
+        "unknown": "Den här behörigheten kan inte beviljas."
+      },
+      "resources": {
+        "atproto": "AT Protocol",
+        "transition": "Övergång",
+        "account": "Konto",
+        "identity": "Identitet",
+        "repo": "Datalager",
+        "blob": "Media",
+        "rpc": "API-åtkomst",
+        "space": "Utrymmen"
       },
       "scopes": {
         "atproto": {

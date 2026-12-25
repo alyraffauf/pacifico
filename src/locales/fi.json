@@ -663,8 +663,10 @@
       "permissionSets": "Oikeuspaketit",
       "showIncludedScopes": "Näytä sisältyvät oikeudet ({count})",
       "unavailablePermissions": "Ei käytettävissä olevat oikeudet",
+      "supersededNote": "Kattaa jo transition:generic",
       "unavailableLimited": "Delegoinnin rajoittama",
       "unavailableFailed": "Lataus epäonnistui",
+      "unavailableRejected": "Ei myönnetty",
       "setPartiallyLimited": "Delegointisi rajoittaa osaa tämän paketin oikeuksista. Kohta \"Ei käytettävissä olevat oikeudet\" kertoo, mitä ei sallittu.",
       "setFailureReason": {
         "not_found": "Pakettia ei löytynyt, joten sitä ei voi myöntää.",
@@ -675,13 +677,20 @@
         "empty_permissions": "Paketti ei myönnä tällä hetkellä yhtään oikeutta.",
         "unknown": "Pakettia ei voi myöntää."
       },
-      "permTable": {
-        "data": "Tiedot",
-        "create": "Luonti",
-        "update": "Päivitys",
-        "delete": "Poisto",
-        "allData": "Kaikki kokoelmat",
-        "apiAccess": "API-käyttö"
+      "scopeRejectionReason": {
+        "unrecognized": "Tämä palvelin ei tunnista tätä oikeutta, joten sitä ei voi myöntää.",
+        "not_registered": "Sovellus ei rekisteröinyt tätä oikeutta, joten sitä ei voi myöntää.",
+        "unknown": "Tätä oikeutta ei voi myöntää."
+      },
+      "resources": {
+        "atproto": "AT Protocol",
+        "transition": "Siirtymä",
+        "account": "Tili",
+        "identity": "Identiteetti",
+        "repo": "Tietovarasto",
+        "blob": "Media",
+        "rpc": "API-käyttö",
+        "space": "Tilat"
       },
       "scopes": {
         "atproto": {

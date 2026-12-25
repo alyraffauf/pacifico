@@ -663,8 +663,10 @@
       "permissionSets": "권한 번들",
       "showIncludedScopes": "포함된 권한 보기 ({count})",
       "unavailablePermissions": "사용할 수 없는 권한",
+      "supersededNote": "transition:generic에 이미 포함됨",
       "unavailableLimited": "위임으로 제한됨",
       "unavailableFailed": "불러오기 실패",
+      "unavailableRejected": "부여되지 않음",
       "setPartiallyLimited": "위임 설정이 이 번들의 일부 권한을 제한합니다. 허용되지 않은 권한은 \"사용할 수 없는 권한\" 항목에서 확인하세요.",
       "setFailureReason": {
         "not_found": "이 번들을 찾을 수 없어 부여할 수 없습니다.",
@@ -675,13 +677,20 @@
         "empty_permissions": "이 번들은 현재 어떤 권한도 부여하지 않습니다.",
         "unknown": "이 번들은 부여할 수 없습니다."
       },
-      "permTable": {
-        "data": "데이터",
-        "create": "생성",
-        "update": "수정",
-        "delete": "삭제",
-        "allData": "모든 컬렉션",
-        "apiAccess": "API 접근"
+      "scopeRejectionReason": {
+        "unrecognized": "이 서버가 이 권한을 인식하지 못하므로 부여할 수 없습니다.",
+        "not_registered": "앱이 이 권한을 등록하지 않았으므로 부여할 수 없습니다.",
+        "unknown": "이 권한은 부여할 수 없습니다."
+      },
+      "resources": {
+        "atproto": "AT Protocol",
+        "transition": "전환",
+        "account": "계정",
+        "identity": "아이덴티티",
+        "repo": "저장소",
+        "blob": "미디어",
+        "rpc": "API 접근",
+        "space": "스페이스"
       },
       "scopes": {
         "atproto": {
