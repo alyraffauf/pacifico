@@ -500,7 +500,12 @@
     "telegramOpenLink": "Open Telegram to verify",
     "discordStartBot": "DM @{botUsername} on Discord and send /start {handle}",
     "discordStartConfiguredBot": "Send /start {handle} to the configured Discord bot.",
-    "discordOpenLink": "Open Discord to verify"
+    "discordOpenLink": "Open Discord to verify",
+    "securityAlerts": "Security alerts",
+    "legacyLoginAlerts": "Legacy login alerts",
+    "legacyLoginAlertsDescription": "Get notified when someone signs in to your TOTP-enabled account using legacy login methods.",
+    "enableLegacyLoginAlerts": "Enable legacy login alerts",
+    "disableLegacyLoginAlerts": "Disable legacy login alerts"
   },
   "repoExplorer": {
     "collections": "Collections",
