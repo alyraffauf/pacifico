@@ -57,6 +57,10 @@ const SessionsPage = page(
   () => import("./pages/dashboard/SessionsPage.tsx"),
   "SessionsPage",
 );
+const ConnectedAppsPage = page(
+  () => import("./pages/dashboard/ConnectedAppsPage.tsx"),
+  "ConnectedAppsPage",
+);
 const SecurityPage = page(
   () => import("./pages/dashboard/SecurityPage.tsx"),
   "SecurityPage",
@@ -236,6 +240,7 @@ export default function App() {
             <Route path="settings" element={<SettingsPage />} />
             <Route path="security" element={<SecurityPage />} />
             <Route path="sessions" element={<SessionsPage />} />
+            <Route path="connected-apps" element={<ConnectedAppsPage />} />
             <Route path="app-passwords" element={<AppPasswordsPage />} />
             <Route path="comms" element={<CommunicationPage />} />
             <Route path="controllers" element={<DelegationPage />} />

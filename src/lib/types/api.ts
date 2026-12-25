@@ -286,10 +286,22 @@ export interface SessionInfo {
   createdAt: ISODateString;
   expiresAt: ISODateString;
   isCurrent: boolean;
+  scopes?: string[] | null;
 }
 
 export interface ListSessionsResponse {
   sessions: SessionInfo[];
+}
+
+export interface ConnectedApp {
+  clientId: string;
+  clientName: string;
+  rememberedScopes: string[];
+  sessions: SessionInfo[];
+}
+
+export interface ListConnectedAppsResponse {
+  apps: ConnectedApp[];
 }
 
 export interface AccountSearchResult {

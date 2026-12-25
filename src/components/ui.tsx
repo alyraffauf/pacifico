@@ -181,7 +181,7 @@ export function SettingsSection({
             {title}
           </h2>
           {description ? (
-            <p className="mt-1 text-xs leading-5 text-ctp-subtext0">
+            <p className="mt-1 text-xs leading-5 break-words text-ctp-subtext0">
               {description}
             </p>
           ) : null}

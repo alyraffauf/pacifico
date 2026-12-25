@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ScopeList } from "../../components/ScopeList.tsx";
 import {
   Alert,
   Button,
@@ -238,14 +239,24 @@ export function SessionsPage({
                 </span>
               }
               description={
-                <span className="flex flex-wrap gap-x-2">
-                  <span>
-                    {t("sessions.created")} {formatDateTime(item.createdAt)}
+                <>
+                  <span className="flex flex-wrap gap-x-2">
+                    <span>
+                      {t("sessions.created")} {formatDateTime(item.createdAt)}
+                    </span>
+                    <span>
+                      {t("sessions.expires")} {formatDateTime(item.expiresAt)}
+                    </span>
                   </span>
-                  <span>
-                    {t("sessions.expires")} {formatDateTime(item.expiresAt)}
-                  </span>
-                </span>
+                  {item.scopes?.length ? (
+                    <div className="mt-2">
+                      <ScopeList
+                        scopes={item.scopes}
+                        label={t("sessions.scopes")}
+                      />
+                    </div>
+                  ) : null}
+                </>
               }
               action={
                 <Button

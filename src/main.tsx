@@ -32,7 +32,10 @@ const PreviewPage = import.meta.env.DEV
               : globalThis.location.pathname === "/app/dev/delegation"
                 ? (await import("./pages/dev/DelegationPreviewPage.tsx"))
                     .DelegationPreviewPage
-                : null
+                : globalThis.location.pathname === "/app/dev/connected-apps"
+                  ? (await import("./pages/dev/ConnectedAppsPreviewPage.tsx"))
+                      .ConnectedAppsPreviewPage
+                  : null
   : null;
 
 if (!PreviewPage) {

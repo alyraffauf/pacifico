@@ -4,6 +4,7 @@ export const routes = {
   settings: "/settings",
   security: "/security",
   sessions: "/sessions",
+  connectedApps: "/connected-apps",
   appPasswords: "/app-passwords",
   inviteCodes: "/invite-codes",
   comms: "/comms",
