@@ -220,7 +220,7 @@
     "save": "Tallenna muutokset",
     "success": "DID-dokumentti päivitetty onnistuneesti",
     "saveFailed": "DID-dokumentin tallennus epäonnistui",
-    "invalidDocument": "DID-dokumentin on oltava kelvollista JSONia, jossa on alsoKnownAs-, verificationMethod- ja service-taulukot.",
+    "invalidDocument": "DID-dokumentin on oltava kelvollista JSONia, jossa on alsoKnownAs-, verificationMethod- ja service-taulukot. Jokaisella todennusmenetelmällä on oltava tämän DID:n id, type ja publicKeyMultibase. Jokaisella palvelulla on oltava id ja serviceEndpoint.",
     "loadFailed": "DID-dokumentin lataus epäonnistui",
     "invalidMultibase": "Julkisen avaimen on oltava kelvollinen multibase-merkkijono, joka alkaa 'z':llä",
     "helpTitle": "Mikä tämä on?",

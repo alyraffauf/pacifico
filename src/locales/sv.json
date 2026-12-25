@@ -220,7 +220,7 @@
     "save": "Spara ändringar",
     "success": "DID-dokumentet har uppdaterats",
     "saveFailed": "Kunde inte spara DID-dokument",
-    "invalidDocument": "DID-dokumentet måste vara giltig JSON med arrayerna alsoKnownAs, verificationMethod och service.",
+    "invalidDocument": "DID-dokumentet måste vara giltig JSON med arrayerna alsoKnownAs, verificationMethod och service. Varje verifieringsmetod behöver ett id för denna DID, en type och en publicKeyMultibase. Varje tjänst behöver ett id och en serviceEndpoint.",
     "loadFailed": "Kunde inte ladda DID-dokument",
     "invalidMultibase": "Publik nyckel måste vara en giltig multibase-sträng som börjar med 'z'",
     "helpTitle": "Vad är detta?",

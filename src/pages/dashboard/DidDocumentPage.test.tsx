@@ -122,10 +122,61 @@ describe("DidDocumentPage", () => {
     ).toBeVisible();
   });
 
+  it("repairs key ids doubled by an earlier save", async () => {
+    const update = vi
+      .spyOn(api, "updateDidDocument")
+      .mockResolvedValue({ success: true });
+
+    renderPage();
+    await replaceSource(
+      JSON.stringify({
+        ...didDocument,
+        verificationMethod: [
+          {
+            id: `${did}#${did}#atproto`,
+            type: "Multikey",
+            publicKeyMultibase: atprotoKey,
+          },
+        ],
+      }),
+    );
+
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(
+        session.accessJwt,
+        expect.objectContaining({
+          verificationMethods: [
+            {
+              id: "#atproto",
+              type: "Multikey",
+              publicKeyMultibase: atprotoKey,
+            },
+          ],
+        }),
+      ),
+    );
+  });
+
   it.each([
     ["malformed JSON", "{ not json"],
-    ["a document without a service array", JSON.stringify({ id: did })],
+    [
+      "a document without a service array",
+      JSON.stringify({ ...didDocument, service: undefined }),
+    ],
     ["a wrapped document", JSON.stringify({ didDocument })],
+    [
+      "a key id on another DID",
+      JSON.stringify({
+        ...didDocument,
+        verificationMethod: [
+          {
+            id: "did:web:mallory.example.com#atproto",
+            type: "Multikey",
+            publicKeyMultibase: atprotoKey,
+          },
+        ],
+      }),
+    ],
   ])("reports %s without calling the API", async (_, source) => {
     const update = vi.spyOn(api, "updateDidDocument");
 
@@ -133,9 +184,7 @@ describe("DidDocumentPage", () => {
     await replaceSource(source);
 
     expect(
-      await screen.findByText(
-        "The DID document must be valid JSON with alsoKnownAs, verificationMethod, and service arrays.",
-      ),
+      await screen.findByText(/^The DID document must be valid JSON/),
     ).toBeVisible();
     expect(update).not.toHaveBeenCalled();
   });

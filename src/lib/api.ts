@@ -1267,7 +1267,13 @@ export const api = {
       "_account.getDidDocument",
       { token },
     );
-    return "didDocument" in response ? response.didDocument : response;
+    const document =
+      "didDocument" in response ? response.didDocument : response;
+    // Tranquil reports a missing account as `{ error }` in place of the document.
+    if ("error" in document && typeof document.error === "string") {
+      throw new Error(document.error);
+    }
+    return document;
   },
 
   updateDidDocument(

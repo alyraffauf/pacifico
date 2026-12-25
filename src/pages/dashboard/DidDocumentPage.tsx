@@ -12,11 +12,7 @@ import { useAsync } from "../../hooks/useAsync.ts";
 import { useSession } from "../../hooks/useSession.ts";
 import { api, ApiError } from "../../lib/api.ts";
 import { useTranslation } from "../../lib/i18n.ts";
-import type {
-  DidDocument,
-  ServiceEndpoint,
-  VerificationMethod,
-} from "../../lib/types/api.ts";
+import type { VerificationMethod } from "../../lib/api.ts";
 
 type DidDocumentUpdate = Parameters<typeof api.updateDidDocument>[1];
 
@@ -24,68 +20,86 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isVerificationMethod(value: unknown): value is VerificationMethod {
-  return (
-    isRecord(value) &&
-    typeof value.id === "string" &&
-    typeof value.type === "string" &&
-    typeof value.publicKeyMultibase === "string"
-  );
+function isString(value: unknown): value is string {
+  return typeof value === "string";
 }
 
-function isServiceEndpoint(value: unknown): value is ServiceEndpoint {
+function isService(
+  value: unknown,
+): value is { id: string; serviceEndpoint: string } {
   return (
-    isRecord(value) &&
-    typeof value.id === "string" &&
-    typeof value.serviceEndpoint === "string"
+    isRecord(value) && isString(value.id) && isString(value.serviceEndpoint)
   );
-}
-
-function parseDidDocument(source: string): DidDocument | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(source);
-  } catch {
-    return null;
-  }
-  if (
-    !isRecord(parsed) ||
-    !Array.isArray(parsed.alsoKnownAs) ||
-    !parsed.alsoKnownAs.every((entry) => typeof entry === "string") ||
-    !Array.isArray(parsed.verificationMethod) ||
-    !parsed.verificationMethod.every(isVerificationMethod) ||
-    !Array.isArray(parsed.service) ||
-    !parsed.service.every(isServiceEndpoint)
-  ) {
-    return null;
-  }
-  return parsed as unknown as DidDocument;
 }
 
 // The PDS stores verification method ids as fragments and prefixes the DID
 // when it renders the document, so a full `did:web:...#key` id would come
-// back as `did:web:...#did:web:...#key`.
-function toFragmentId(id: string, did: string): string {
-  return id.startsWith(`${did}#`) ? id.slice(did.length) : id;
+// back as `did:web:...#did:web:...#key`. Strip every leading copy of the
+// account DID so ids already doubled by an earlier save are repaired too.
+// Returns null for an id that names a different DID.
+function toFragmentId(id: string, did: string): string | null {
+  let fragment = id.startsWith(`${did}#`) ? id.slice(did.length) : id;
+  while (fragment.startsWith(`#${did}#`)) {
+    fragment = fragment.slice(did.length + 1);
+  }
+  if (fragment.startsWith("did:") || fragment.startsWith("#did:")) {
+    return null;
+  }
+  return fragment;
+}
+
+function toVerificationMethod(
+  value: unknown,
+  did: string,
+): VerificationMethod | null {
+  if (
+    !isRecord(value) ||
+    !isString(value.id) ||
+    !isString(value.type) ||
+    !isString(value.publicKeyMultibase)
+  ) {
+    return null;
+  }
+  const id = toFragmentId(value.id, did);
+  return id === null
+    ? null
+    : { id, type: value.type, publicKeyMultibase: value.publicKeyMultibase };
 }
 
 function buildDidDocumentUpdate(
   source: string,
   did: string,
 ): DidDocumentUpdate | null {
-  const document = parseDidDocument(source);
-  if (!document) {
+  let document: unknown;
+  try {
+    document = JSON.parse(source);
+  } catch {
     return null;
+  }
+  if (
+    !isRecord(document) ||
+    !Array.isArray(document.alsoKnownAs) ||
+    !document.alsoKnownAs.every(isString) ||
+    !Array.isArray(document.verificationMethod) ||
+    !Array.isArray(document.service) ||
+    !document.service.every(isService)
+  ) {
+    return null;
+  }
+  const verificationMethods: VerificationMethod[] = [];
+  for (const value of document.verificationMethod) {
+    const method = toVerificationMethod(value, did);
+    if (!method) {
+      return null;
+    }
+    verificationMethods.push(method);
   }
   const atprotoService = document.service.find((service) =>
     service.id.endsWith("#atproto_pds"),
   );
   return {
     alsoKnownAs: document.alsoKnownAs,
-    verificationMethods: document.verificationMethod.map((method) => ({
-      ...method,
-      id: toFragmentId(method.id, did),
-    })),
+    verificationMethods,
     serviceEndpoint: atprotoService?.serviceEndpoint,
   };
 }

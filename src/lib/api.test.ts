@@ -352,4 +352,16 @@ describe("api façade", () => {
       api.getDidDocument(unsafeAsAccessToken("access")),
     ).resolves.toEqual(didDocument);
   });
+  it("reports a DID document error object as a failure", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<FetchCall>(async () =>
+        json({ didDocument: { error: "User not found" } }),
+      ),
+    );
+
+    await expect(
+      api.getDidDocument(unsafeAsAccessToken("access")),
+    ).rejects.toThrow("User not found");
+  });
 });

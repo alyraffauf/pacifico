@@ -220,7 +220,7 @@
     "save": "Enregistrer les modifications",
     "success": "Document DID mis à jour avec succès",
     "saveFailed": "Échec de l'enregistrement du document DID",
-    "invalidDocument": "Le document DID doit être un JSON valide contenant les tableaux alsoKnownAs, verificationMethod et service.",
+    "invalidDocument": "Le document DID doit être un JSON valide contenant les tableaux alsoKnownAs, verificationMethod et service. Chaque méthode de vérification doit avoir un id appartenant à ce DID, un type et une publicKeyMultibase. Chaque service doit avoir un id et un serviceEndpoint.",
     "loadFailed": "Échec du chargement du document DID",
     "invalidMultibase": "La clé publique doit être une chaîne multibase valide commençant par 'z'",
     "helpTitle": "Qu'est-ce que c'est ?",
