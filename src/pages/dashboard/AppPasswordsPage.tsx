@@ -36,8 +36,11 @@ const scopePresets = {
 };
 
 // Tranquil PDS 0.9 stores a password created without scopes as the legacy
-// session scopes, so a "full" password lists back with this string.
-const fullAccessScopes = "atproto transition:generic transition:chat.bsky";
+// session scopes, with chat access unless the client sent privileged: false.
+const fullAccessScopes = new Set([
+  "atproto transition:generic transition:chat.bsky",
+  "atproto transition:generic",
+]);
 
 type ScopePreset = keyof typeof scopePresets;
 
@@ -52,7 +55,7 @@ interface AppPasswordsPageProps {
 }
 
 function passwordScope(password: AppPassword): ScopePreset | "custom" {
-  if (!password.scopes || password.scopes === fullAccessScopes) return "full";
+  if (!password.scopes || fullAccessScopes.has(password.scopes)) return "full";
   if (password.scopes === scopePresets.readonly) return "readonly";
   if (password.scopes === scopePresets.posting) return "posting";
   return "custom";

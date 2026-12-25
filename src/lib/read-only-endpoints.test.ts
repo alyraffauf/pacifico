@@ -10,6 +10,7 @@ describe("READ_ONLY_SCOPES", () => {
     expect(atproto).toBe("atproto");
     expect(account).toBe("account:status");
     expect(rest).toEqual([]);
+    expect(rpc).toMatch(/^rpc\?lxm=/);
 
     const params = new URLSearchParams(rpc.replace(/^rpc\?/, ""));
     expect(params.getAll("aud")).toEqual(["*"]);

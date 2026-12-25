@@ -96,6 +96,11 @@ describe("AppPasswordsPage", () => {
         createdAt,
         scopes: "atproto transition:generic transition:chat.bsky",
       },
+      {
+        name: "Full without chat",
+        createdAt,
+        scopes: "atproto transition:generic",
+      },
       { name: "Reader", createdAt, scopes: READ_ONLY_SCOPES },
       {
         name: "Poster",
@@ -118,12 +123,14 @@ describe("AppPasswordsPage", () => {
     expect({
       "Older full": labelFor("Older full"),
       Full: labelFor("Full"),
+      "Full without chat": labelFor("Full without chat"),
       Reader: labelFor("Reader"),
       Poster: labelFor("Poster"),
       Liker: labelFor("Liker"),
     }).toEqual({
       "Older full": ["Full Access"],
       Full: ["Full Access"],
+      "Full without chat": ["Full Access"],
       Reader: ["Read Only"],
       Poster: ["Post Only"],
       Liker: ["Custom"],
