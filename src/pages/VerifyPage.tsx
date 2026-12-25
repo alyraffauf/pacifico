@@ -61,7 +61,7 @@ function getVerificationMode(params: URLSearchParams): VerificationMode {
   if (params.get("type") === "email-authorize-success")
     return "email-authorize-success";
   if (params.get("type") === "email-update") return "email-update";
-  if (params.has("token")) return "token";
+  if (params.has("token") || params.get("type") === "token") return "token";
   return "signup";
 }
 
@@ -71,6 +71,7 @@ export function VerifyPage() {
   const [params] = useSearchParams();
   const mode = getVerificationMode(params);
   const pending = useMemo(() => {
+    if (mode !== "signup") return null;
     const stored = parsePendingVerification(localStorage.getItem(storageKey));
     if (stored) return stored;
     const did = params.get("did");
@@ -81,7 +82,7 @@ export function VerifyPage() {
     const fromQuery = { did: unsafeAsDid(did), handle, channel };
     localStorage.setItem(storageKey, JSON.stringify(fromQuery));
     return fromQuery;
-  }, [params]);
+  }, [mode, params]);
   const [server, setServer] = useState<ChannelVerificationServer | null>(null);
   const [identifier, setIdentifier] = useState(params.get("identifier") ?? "");
   const [newEmail, setNewEmail] = useState("");
@@ -92,6 +93,13 @@ export function VerifyPage() {
   const autoSubmitted = useRef(false);
 
   const session = auth.kind === "authenticated" ? auth.session : null;
+  const tokenDid = mode === "token" ? params.get("did") : null;
+  const resendDid =
+    mode === "signup"
+      ? pending?.did
+      : tokenDid
+        ? unsafeAsDid(tokenDid)
+        : undefined;
   const usesBotVerification = Boolean(
     pending && hasBotVerification(pending.channel),
   );
@@ -149,14 +157,14 @@ export function VerifyPage() {
   useEffect(() => {
     if (
       mode !== "token" ||
-      !code.trim() ||
-      !identifier.trim() ||
+      !params.get("token")?.trim() ||
+      !params.get("identifier")?.trim() ||
       autoSubmitted.current
     )
       return;
     autoSubmitted.current = true;
     void verifyToken();
-  }, [code, identifier, mode, verifyToken]);
+  }, [mode, params, verifyToken]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -201,23 +209,14 @@ export function VerifyPage() {
   }
 
   async function resend() {
+    if (!resendDid) return;
     setSubmitting(true);
     setError(null);
-    try {
-      if (mode === "signup" && pending) {
-        const result = await resendVerification(pending.did);
-        if (!result.ok) throw result.error;
-      } else {
-        await api.resendMigrationVerification("email", identifier.trim());
-      }
-      setMessage("A new verification code was sent.");
-    } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : "Could not resend the code.",
-      );
-    } finally {
-      setSubmitting(false);
-    }
+    setMessage(null);
+    const result = await resendVerification(resendDid);
+    if (result.ok) setMessage("A new verification code was sent.");
+    else setError(result.error.message || "Could not resend the code.");
+    setSubmitting(false);
   }
 
   if (mode === "email-authorize-success") {
@@ -296,15 +295,11 @@ export function VerifyPage() {
           <Button disabled={submitting}>
             {submitting ? "Working" : "Verify"}
           </Button>
-          {mode !== "email-update" ? (
+          {mode === "signup" || resendDid ? (
             <Button
               type="button"
               variant="secondary"
-              disabled={
-                submitting ||
-                (mode === "token" && !identifier.trim()) ||
-                (mode === "signup" && !pending)
-              }
+              disabled={submitting || !resendDid}
               onClick={() => void resend()}
             >
               Resend code

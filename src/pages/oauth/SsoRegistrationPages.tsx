@@ -160,9 +160,6 @@ export function SsoRegisterPage() {
         <Link className="text-center text-sm" to={passwordRegistrationUrl}>
           Use a password instead
         </Link>
-        <Link className="text-center text-sm" to="/app/migrate">
-          Move an existing account here
-        </Link>
         <Button
           type="button"
           variant="ghost"

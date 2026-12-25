@@ -483,10 +483,6 @@ export function checkForOAuthCallback(): {
   code: string;
   state: string;
 } | null {
-  if (globalThis.location.pathname === "/app/migrate") {
-    return null;
-  }
-
   const params = new URLSearchParams(globalThis.location.search);
   const code = params.get("code");
   const state = params.get("state");

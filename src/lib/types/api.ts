@@ -503,19 +503,6 @@ export interface SuccessResponse {
   success: boolean;
 }
 
-export interface CheckEmailVerifiedResponse {
-  verified: boolean;
-}
-
-export interface VerifyMigrationEmailResponse {
-  success: boolean;
-  did: Did;
-}
-
-export interface ResendMigrationVerificationResponse {
-  sent: boolean;
-}
-
 export interface SsoLinkedAccount {
   id: string;
   provider: string;

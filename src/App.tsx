@@ -29,10 +29,6 @@ const RegisterPage = page(
 );
 const VerifyPage = page(() => import("./pages/VerifyPage.tsx"), "VerifyPage");
 const ActAsPage = page(() => import("./pages/ActAsPage.tsx"), "ActAsPage");
-const MigrationPage = page(
-  () => import("./pages/MigrationPage.tsx"),
-  "MigrationPage",
-);
 const RecoverPasskeyPage = page(
   () => import("./pages/AccountRecoveryPages.tsx"),
   "RecoverPasskeyPage",
@@ -166,8 +162,6 @@ function needsSessionRestore(pathname: string, search: string): boolean {
   // React Router matches paths case-insensitively, so this must too.
   const lower = pathname.toLowerCase();
   const path = lower.length > 1 ? lower.replace(/\/+$/, "") : lower;
-  // The migration wizard is standalone and handles its own OAuth callback.
-  if (path === "/app/migrate") return false;
   if (!STANDALONE_ROUTES.has(path) && !path.startsWith("/app/oauth/")) {
     return true;
   }
@@ -199,7 +193,6 @@ export default function App() {
           <Route path="/app/register" element={<RegisterPage />} />
           <Route path="/app/verify" element={<VerifyPage />} />
           <Route path="/app/act-as" element={<ActAsPage />} />
-          <Route path="/app/migrate" element={<MigrationPage />} />
           <Route path="/app/oauth/register" element={<RegisterPage />} />
           <Route
             path="/app/oauth/register-password"

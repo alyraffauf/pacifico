@@ -143,30 +143,22 @@ describe("api façade", () => {
     );
   });
 
-  it("preserves uploaded media types and CAR bytes", async () => {
+  it("preserves uploaded media types", async () => {
     const fetchMock = vi
       .fn<FetchCall>()
-      .mockResolvedValueOnce(json({ blob: { mimeType: "image/png" } }))
-      .mockResolvedValueOnce(new Response(null, { status: 200 }));
+      .mockResolvedValueOnce(json({ blob: { mimeType: "image/png" } }));
     vi.stubGlobal("fetch", fetchMock);
     const image = new File([new Uint8Array([1, 2])], "image.png", {
       type: "image/png",
     });
-    const car = new Uint8Array([3, 4, 5]);
 
     await api.uploadBlob(unsafeAsAccessToken("access"), image);
-    await api.importRepo(unsafeAsAccessToken("access"), car);
 
     const uploadInit = fetchMock.mock.calls[0]?.[1];
     expect(new Headers(uploadInit?.headers).get("content-type")).toBe(
       "image/png",
     );
     expect(uploadInit?.body).toBe(image);
-    const importInit = fetchMock.mock.calls[1]?.[1];
-    expect(new Headers(importInit?.headers).get("content-type")).toBe(
-      "application/vnd.ipld.car",
-    );
-    expect(importInit?.body).toBe(car);
   });
 
   it("strips the spec's leading dot from describeServer user domains", async () => {
@@ -305,28 +297,6 @@ describe("api façade", () => {
       request_uri: "urn:ietf:params:oauth:request_uri:test",
       delegated_did: "did:plc:delegate",
     });
-  });
-
-  it("keeps service-auth account creation on Bearer authentication", async () => {
-    const fetchMock = vi.fn<FetchCall>(async () =>
-      json({
-        did: "did:plc:test",
-        handle: "alice.test",
-        accessJwt: "access",
-        refreshJwt: "refresh",
-      }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-
-    await api.createAccountWithServiceAuth("service", {
-      did: unsafeAsDid("did:plc:test"),
-      handle: unsafeAsHandle("alice.test"),
-      password: "password",
-    });
-
-    const headers = new Headers(fetchMock.mock.calls[0]?.[1]?.headers);
-    expect(headers.get("authorization")).toBe("Bearer service");
-    expect(headers.has("dpop")).toBe(false);
   });
 
   it("binds created accounts to the OAuth request", async () => {

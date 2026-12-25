@@ -254,9 +254,6 @@ export function AccountDetailsView({
         </Field>
       ) : null}
       <Button disabled={busy}>{busy ? "Creating" : "Create account"}</Button>
-      <Link className="text-center text-sm" to="/app/migrate">
-        Move an existing account
-      </Link>
       <Link className="text-center text-sm" to="/app/login">
         Sign in instead
       </Link>
