@@ -757,7 +757,6 @@
     "codeHelp": "完全なコードをメッセージからコピーしてください",
     "pleaseWait": "お待ちください...",
     "codeResent": "確認コードを再送信しました！",
-    "codeResentDetail": "確認コードを送信しました！受信トレイを確認してください。",
     "verified": "確認完了！",
     "channelVerified": "{channel} が正常に確認されました。",
     "canNowSignIn": "アカウントにサインインできるようになりました。",

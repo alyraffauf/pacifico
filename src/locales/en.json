@@ -763,7 +763,6 @@
     "codeHelp": "Copy the entire code from your message",
     "pleaseWait": "Please wait...",
     "codeResent": "Verification code resent!",
-    "codeResentDetail": "Verification code sent! Check your inbox.",
     "verifyingAccount": "Verifying account: @{handle}",
     "startOver": "Start over with a different account",
     "noPending": "No pending verification found.",

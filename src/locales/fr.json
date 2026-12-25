@@ -757,7 +757,6 @@
     "codeHelp": "Copiez le code entier depuis votre message",
     "pleaseWait": "Veuillez patienter...",
     "codeResent": "Code de vérification renvoyé !",
-    "codeResentDetail": "Code de vérification envoyé ! Vérifiez votre boîte de réception.",
     "verifyingAccount": "Vérification du compte : @{handle}",
     "startOver": "Recommencer avec un autre compte",
     "noPending": "Aucune vérification en attente trouvée.",

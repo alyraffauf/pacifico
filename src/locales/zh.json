@@ -757,7 +757,6 @@
     "codeHelp": "复制消息中的完整验证码，",
     "pleaseWait": "请稍候...",
     "codeResent": "验证码已重新发送！",
-    "codeResentDetail": "验证码已发送！请查收。",
     "verifyingAccount": "正在验证账户：@{handle}",
     "startOver": "使用其他账户重新开始",
     "noPending": "未找到待验证的账户",
