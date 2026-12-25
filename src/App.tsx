@@ -146,17 +146,49 @@ function ScrollToTop() {
   return null;
 }
 
+// Routes that read the signed-in session. Every other route (the landing
+// page, registration, account recovery, and the /app/oauth/* flow) is
+// standalone and skips session restore, so opening a third-party OAuth flow
+// never races another tab's refresh token rotation.
+const SESSION_ROUTES = new Set([
+  "/app",
+  "/app/login",
+  "/app/verify",
+  "/app/act-as",
+  "/app/dashboard",
+  "/app/settings",
+  "/app/security",
+  "/app/sessions",
+  "/app/connected-apps",
+  "/app/app-passwords",
+  "/app/comms",
+  "/app/controllers",
+  "/app/invite-codes",
+  "/app/did-document",
+  "/app/admin",
+  "/app/about",
+]);
+
+function needsSessionRestore(pathname: string, search: string): boolean {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  if (SESSION_ROUTES.has(path)) return true;
+  if (path === "/app/migrate") return false;
+  const params = new URLSearchParams(search);
+  return params.has("code") && params.has("state");
+}
+
 export default function App() {
   const navigate = useNavigate();
+  const { pathname, search } = useLocation();
   const started = useRef(false);
 
   useEffect(() => {
-    if (started.current) return;
+    if (started.current || !needsSessionRestore(pathname, search)) return;
     started.current = true;
     void initAuth().then(({ oauthLoginCompleted }) => {
       if (oauthLoginCompleted) navigate("/app/settings", { replace: true });
     });
-  }, [navigate]);
+  }, [navigate, pathname, search]);
 
   return (
     <>

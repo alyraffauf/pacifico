@@ -8,8 +8,30 @@ import {
 
 describe("i18n", () => {
   afterEach(async () => {
-    setLocale("en");
+    await setLocale("en");
     await initializeI18n();
+  });
+
+  it("keeps the current messages until the new locale finishes loading", async () => {
+    await setLocale("fr");
+    expect(translate("common.cancel")).toBe("Annuler");
+
+    const switching = setLocale("ja");
+    expect(switching).toBeInstanceOf(Promise);
+    expect(translate("common.cancel")).toBe("Annuler");
+
+    await switching;
+    expect(translate("common.cancel")).toBe("キャンセル");
+  });
+
+  it("keeps the current messages while switching back to English", async () => {
+    await setLocale("fr");
+
+    const switching = setLocale("en");
+    expect(translate("common.cancel")).toBe("Annuler");
+
+    await switching;
+    expect(translate("common.cancel")).toBe("Cancel");
   });
 
   it("loads the selected Tranquil locale and interpolates values", async () => {

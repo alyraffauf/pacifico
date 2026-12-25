@@ -111,11 +111,14 @@ const state: { current: AuthState } = {
 };
 const listeners = new Set<() => void>();
 
-function applyLocaleFromSession(sessionInfo: {
+async function applyLocaleFromSession(sessionInfo: {
   preferredLocale?: string | null;
-}): void {
-  if (sessionInfo.preferredLocale) {
-    setLocale(sessionInfo.preferredLocale as SupportedLocale);
+}): Promise<void> {
+  if (!sessionInfo.preferredLocale) return;
+  try {
+    await setLocale(sessionInfo.preferredLocale as SupportedLocale);
+  } catch (e) {
+    console.error("Failed to apply session locale:", e);
   }
 }
 
@@ -323,8 +326,8 @@ export async function initAuth(): Promise<{ oauthLoginCompleted: boolean }> {
         accessJwt: unsafeAsAccessToken(tokens.access_token),
         refreshJwt: unsafeAsRefreshToken(tokens.refresh_token || ""),
       };
+      await applyLocaleFromSession(session);
       setAuthenticated(session);
-      applyLocaleFromSession(session);
       return { oauthLoginCompleted: true };
     } catch (e) {
       clearAllOAuthState();
@@ -347,8 +350,8 @@ export async function initAuth(): Promise<{ oauthLoginCompleted: boolean }> {
         accessJwt: unsafeAsAccessToken(stored.accessJwt),
         refreshJwt: unsafeAsRefreshToken(stored.refreshJwt),
       };
+      await applyLocaleFromSession(session);
       setAuthenticated(session);
-      applyLocaleFromSession(session);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         try {
@@ -363,8 +366,8 @@ export async function initAuth(): Promise<{ oauthLoginCompleted: boolean }> {
               ? unsafeAsRefreshToken(tokens.refresh_token)
               : unsafeAsRefreshToken(stored.refreshJwt),
           };
+          await applyLocaleFromSession(session);
           setAuthenticated(session);
-          applyLocaleFromSession(session);
         } catch (refreshError) {
           console.error("Token refresh failed during init:", refreshError);
           setUnauthenticated();
