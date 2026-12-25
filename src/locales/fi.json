@@ -663,6 +663,7 @@
       "permissionSets": "Oikeuspaketit",
       "showIncludedScopes": "Näytä sisältyvät oikeudet ({count})",
       "unavailablePermissions": "Ei käytettävissä olevat oikeudet",
+      "supersededNote": "Kattaa jo transition:generic",
       "unavailableLimited": "Delegoinnin rajoittama",
       "unavailableFailed": "Lataus epäonnistui",
       "unavailableRejected": "Ei myönnetty",

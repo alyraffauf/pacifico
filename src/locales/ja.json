@@ -663,6 +663,7 @@
       "permissionSets": "権限バンドル",
       "showIncludedScopes": "含まれる権限を表示 ({count})",
       "unavailablePermissions": "利用できない権限",
+      "supersededNote": "transition:generic に含まれています",
       "unavailableLimited": "委任による制限",
       "unavailableFailed": "読み込み失敗",
       "unavailableRejected": "付与されない権限",

@@ -1,4 +1,4 @@
-const resourceOrder = [
+export const resourceOrder = [
   "atproto",
   "transition",
   "account",
@@ -9,7 +9,7 @@ const resourceOrder = [
   "space",
 ];
 
-export function groupBy<Item, Key>(
+function groupBy<Item, Key>(
   items: readonly Item[],
   keyOf: (item: Item) => Key,
 ): Map<Key, Item[]> {

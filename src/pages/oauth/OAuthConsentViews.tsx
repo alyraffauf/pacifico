@@ -15,10 +15,12 @@ import {
   type ConsentScope,
   type FailedPermissionSet,
   type RejectedScope,
+  type ScopeLine,
 } from "../../lib/pacifico/consent.ts";
 import {
   groupByPrefix,
   groupByResource,
+  resourceOrder,
   type PrefixGroup,
   type RowLabel,
 } from "../../lib/scope-display.ts";
@@ -26,18 +28,9 @@ import type { useTranslation } from "../../lib/i18n.ts";
 
 type Translate = ReturnType<typeof useTranslation>;
 
-const localizedResources = new Set([
-  "atproto",
-  "transition",
-  "account",
-  "identity",
-  "repo",
-  "blob",
-  "rpc",
-  "space",
-]);
+const localizedResources = new Set(resourceOrder);
 
-export interface ScopeSection {
+interface ScopeSection {
   resource: string;
   /** Scopes in this section the user may toggle right now. */
   selectable: string[];
@@ -54,7 +47,7 @@ function resourceTitle(resource: string, t: Translate): string {
  * Legacy scopes are localized here only for atproto, whose wording depends on
  * whether granular permissions follow it; others keep the server's text.
  */
-export function localizedScope(
+function localizedScope(
   scope: ConsentScope,
   field: "name" | "description",
   granular: boolean,
@@ -67,7 +60,7 @@ export function localizedScope(
   return message === key ? fallback : message;
 }
 
-export function scopeRowLabel(
+function scopeRowLabel(
   scope: ConsentScope,
   granular: boolean,
   t: Translate,
@@ -82,7 +75,7 @@ export function scopeRowLabel(
       };
 }
 
-export function buildScopeSections(
+function buildScopeSections(
   scopes: readonly ConsentScope[],
   isSelectable: (scope: ConsentScope) => boolean,
   label: (scope: ConsentScope) => RowLabel,
@@ -133,7 +126,7 @@ function Tag({
   );
 }
 
-export function ConsentRow({
+function ConsentRow({
   label,
   description,
   notes,
@@ -175,6 +168,9 @@ export function ConsentRow({
                   : "text-sm font-semibold text-ctp-text"
               }
             >
+              {label.prefix ? (
+                <span className="sr-only">{label.prefix}.</span>
+              ) : null}
               <BreakableName name={label.name} literal={label.literal} />
             </span>
             {label.tag ? <Tag>{label.tag}</Tag> : null}
@@ -199,10 +195,10 @@ export function ConsentRow({
   );
 }
 
-function ScopeLineList({ scopes }: { scopes: readonly ConsentScope[] }) {
+function ScopeLineList({ lines }: { lines: readonly ScopeLine[] }) {
   return (
     <ul className="mt-2 grid gap-1">
-      {scopeLines(scopes).map((line) => (
+      {lines.map((line) => (
         <li
           key={`${line.name}:${line.tag ?? ""}`}
           className="flex flex-wrap items-center gap-2 text-xs"
@@ -540,8 +536,8 @@ export function OAuthConsentView({
                   onToggle={(selected) => setScopes(toggleableSets, selected)}
                 />
                 {approvableSets.map((permissionSet) => {
-                  const allowed = permissionSet.expanded.filter(
-                    (scope) => !scope.restricted,
+                  const allowedLines = scopeLines(
+                    permissionSet.expanded.filter((scope) => !scope.restricted),
                   );
                   return (
                     <ConsentRow
@@ -573,10 +569,10 @@ export function OAuthConsentView({
                       <details className="text-xs text-ctp-subtext0">
                         <summary className="cursor-pointer text-ctp-blue">
                           {t("oauth.consent.showIncludedScopes", {
-                            count: allowed.length,
+                            count: allowedLines.length,
                           })}
                         </summary>
-                        <ScopeLineList scopes={allowed} />
+                        <ScopeLineList lines={allowedLines} />
                       </details>
                     </ConsentRow>
                   );
@@ -601,7 +597,7 @@ export function OAuthConsentView({
                     key={scope.scope}
                     name={localizedScope(scope, "name", granular, t)}
                   >
-                    <ScopeLineList scopes={[scope]} />
+                    <ScopeLineList lines={scope.display.lines} />
                   </UnavailableItem>
                 ))}
                 {limitedSets.map((permissionSet) => (
@@ -610,8 +606,10 @@ export function OAuthConsentView({
                     name={permissionSetName(permissionSet)}
                   >
                     <ScopeLineList
-                      scopes={permissionSet.expanded.filter(
-                        (scope) => scope.restricted,
+                      lines={scopeLines(
+                        permissionSet.expanded.filter(
+                          (scope) => scope.restricted,
+                        ),
                       )}
                     />
                   </UnavailableItem>
@@ -637,7 +635,7 @@ export function OAuthConsentView({
                 ) : null}
                 {rejectedScopes.map((rejected) => (
                   <UnavailableItem
-                    key={rejected.scope}
+                    key={`${rejected.reason}:${rejected.scope}`}
                     name={rejected.scope}
                     literal
                   >

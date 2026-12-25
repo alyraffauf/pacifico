@@ -45,16 +45,12 @@ const multiCollectionScope = consentScope(
   },
   { superseded: true },
 );
-const spaceScope = consentScope(
-  "space:com.example.forum?action=read",
-  {
-    resource: "space",
-    prefix: "com.example",
-    name: "forum",
-    tag: "action=read",
-  },
-  { superseded: true },
-);
+const spaceScope = consentScope("space:com.example.forum?action=read", {
+  resource: "space",
+  prefix: "com.example",
+  name: "forum",
+  tag: "action=read",
+});
 const restrictedEmail = consentScope(
   "account:email?action=manage",
   { resource: "account", name: "email", tag: "manage" },
@@ -69,6 +65,18 @@ const tangledSet = permissionSet(
       name: "create",
       tag: "aud=*",
     }),
+    consentScope(
+      "rpc?lxm=org.tangled.feed.star&lxm=org.tangled.feed.unstar&aud=*",
+      {
+        resource: "rpc",
+        name: "org.tangled.feed.star, org.tangled.feed.unstar",
+        tag: "aud=*",
+        lines: [
+          { name: "rpc:org.tangled.feed.star", tag: "aud=*" },
+          { name: "rpc:org.tangled.feed.unstar", tag: "aud=*" },
+        ],
+      },
+    ),
     consentScope(
       "rpc:org.tangled.repo.delete?aud=*",
       {
@@ -193,11 +201,14 @@ describe("OAuth consent", () => {
     const bundles = await section("Permission bundles");
     await userEvent
       .setup()
-      .click(within(bundles).getByText("Show included permissions (1)"));
+      .click(within(bundles).getByText("Show included permissions (3)"));
 
-    expect(
-      within(bundles).getByText("rpc:org.tangled.repo.create"),
-    ).toBeVisible();
+    for (const line of [
+      "rpc:org.tangled.repo.create",
+      "rpc:org.tangled.feed.star",
+      "rpc:org.tangled.feed.unstar",
+    ])
+      expect(within(bundles).getByText(line)).toBeVisible();
     expect(
       within(bundles).queryByText("rpc:org.tangled.repo.delete"),
     ).not.toBeInTheDocument();
@@ -238,34 +249,92 @@ describe("OAuth consent", () => {
     const user = userEvent.setup();
     renderConsent({
       ...consent,
-      scopes: consent.scopes.map((scope) =>
-        scope === transitionGenericScope ? { ...scope, granted: false } : scope,
-      ),
+      scopes: consent.scopes.map((scope) => {
+        if (scope === transitionGenericScope)
+          return { ...scope, granted: false };
+        if (scope === starScope)
+          return { ...scope, granted: false, superseded: true };
+        return scope;
+      }),
     });
 
     const generic = await screen.findByRole("checkbox", {
       name: /Full account access/,
     });
+    const star = screen.getByRole("checkbox", { name: /feed\.star/ });
     const forum = screen.getByRole("checkbox", { name: /com\.example\.forum/ });
     const tangled = screen.getByRole("checkbox", { name: /^Tangled/ });
     expect(generic).not.toBeChecked();
-    expect(forum).toBeEnabled();
+    expect(star).not.toBeChecked();
+    expect(star).toBeEnabled();
 
     await user.click(generic);
 
-    expect(forum).toBeChecked();
-    expect(forum).toBeDisabled();
+    expect(star).toBeChecked();
+    expect(star).toBeDisabled();
     expect(tangled).toBeDisabled();
+    expect(forum).toBeEnabled();
     expect(
       screen.getAllByText("Already covered by transition:generic"),
     ).toHaveLength(3);
+    expect(
+      screen.queryByText("Some permissions are disabled"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("approves previously declined bundles that generic access already covers", async () => {
+    const user = userEvent.setup();
+    const fetchMock = renderConsent({
+      ...consent,
+      permission_sets: [{ ...tangledSet, granted: false }],
+    });
+
+    const tangled = await screen.findByRole("checkbox", { name: /^Tangled/ });
+    expect(tangled).toBeChecked();
+    expect(
+      screen.queryByText("Some permissions are disabled"),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Authorize" }));
+
+    const post = fetchMock.mock.calls.find(
+      ([, init]) => init?.method === "POST",
+    );
+    expect(JSON.parse(String(post?.[1]?.body)).approved_scopes).toContain(
+      "include:org.tangled.authFull",
+    );
+  });
+
+  it("names grouped rows by their full NSID for assistive technology", async () => {
+    renderConsent();
+
+    expect(
+      await screen.findByRole("checkbox", {
+        name: /^org\.tangled\.feed\.star/,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("lists a scope rejected more than once a single time", async () => {
+    renderConsent({
+      ...consent,
+      rejected_scopes: [
+        { scope: "bogus", reason: "unrecognized" },
+        { scope: "bogus", reason: "unrecognized" },
+      ],
+    });
+
+    const unavailable = await section("Unavailable permissions");
+    expect(within(unavailable).getAllByText("bogus")).toHaveLength(1);
   });
 
   it("toggles every selectable scope in a section at once", async () => {
     const user = userEvent.setup();
     const fetchMock = renderConsent({
       ...consent,
-      transition_supersedes: false,
+      scopes: consent.scopes.map((scope) =>
+        scope === transitionGenericScope ? { ...scope, granted: false } : scope,
+      ),
     });
 
     const repository = await section("Repository");
@@ -289,7 +358,6 @@ describe("OAuth consent", () => {
     expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({
       approved_scopes: [
         "atproto",
-        "transition:generic",
         "space:com.example.forum?action=read",
         "include:org.tangled.authFull",
       ],

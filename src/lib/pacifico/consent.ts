@@ -73,10 +73,38 @@ export interface ConsentData {
 
 export const transitionScope = "transition:generic";
 
+/**
+ * Fills in `legacy` and `display` for scopes from a Tranquil release that
+ * predates them, so those scopes render as prose under their own resource
+ * instead of breaking the consent screen.
+ */
+export function normalizeConsentData(consent: ConsentData): ConsentData {
+  const normalize = (scope: ConsentScope): ConsentScope =>
+    scope.display
+      ? scope
+      : {
+          ...scope,
+          legacy: true,
+          display: {
+            resource: scope.scope.split(/[:?]/)[0] ?? scope.scope,
+            name: scope.scope,
+            lines: [{ name: scope.scope }],
+          },
+        };
+  return {
+    ...consent,
+    scopes: consent.scopes.map(normalize),
+    permission_sets: consent.permission_sets?.map((permissionSet) => ({
+      ...permissionSet,
+      expanded: (permissionSet.expanded ?? []).map(normalize),
+    })),
+  };
+}
+
 export function initialConsentSelections(
   consent: ConsentData,
 ): Record<string, boolean> {
-  return Object.fromEntries([
+  const selections: Record<string, boolean> = Object.fromEntries([
     ...consent.scopes
       .filter((scope) => !scope.restricted)
       .map(
@@ -93,6 +121,11 @@ export function initialConsentSelections(
           ] as const,
       ),
   ]);
+  // Superseded scopes show as granted while generic access is selected, so
+  // they must be approved too.
+  return selections[transitionScope]
+    ? updateConsentSelections(consent, selections, [transitionScope], true)
+    : selections;
 }
 
 export function updateConsentSelection(
@@ -116,12 +149,7 @@ export function updateConsentSelections(
 ): Record<string, boolean> {
   const next = { ...current };
   for (const scope of scopes) next[scope] = selected;
-  if (
-    !selected ||
-    !scopes.includes(transitionScope) ||
-    !consent.transition_supersedes
-  )
-    return next;
+  if (!selected || !scopes.includes(transitionScope)) return next;
 
   for (const scope of consent.scopes) {
     if (scope.superseded && !scope.restricted) next[scope.scope] = true;
@@ -167,7 +195,6 @@ const granularResources = new Set([
   "rpc",
   "account",
   "identity",
-  "include",
 ]);
 
 /** Whether the request names permissions beyond the legacy atproto scopes. */

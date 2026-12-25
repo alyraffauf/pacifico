@@ -3,11 +3,14 @@ import {
   approvedConsentScopes,
   hasGranularScopes,
   initialConsentSelections,
+  normalizeConsentData,
   scopeLines,
   unavailableReasonKey,
   updateConsentSelection,
   updateConsentSelections,
   type ConsentData,
+  type ConsentPermissionSet,
+  type ConsentScope,
 } from "./consent.ts";
 import {
   atprotoScope,
@@ -41,12 +44,17 @@ const consent: ConsentData = {
   client_uri: null,
   show_consent: true,
   transition_supersedes: true,
-  scopes: [atprotoScope, transitionGenericScope, postScope, emailScope],
+  scopes: [
+    atprotoScope,
+    { ...transitionGenericScope, granted: false },
+    postScope,
+    emailScope,
+  ],
   permission_sets: [examplePermissions, limitedPermissions],
 };
 
 describe("OAuth consent selections", () => {
-  it("selects required and previously granted scopes, and omits restricted ones", () => {
+  it("selects required scopes and everything generic access supersedes, and omits restricted ones", () => {
     const selections = initialConsentSelections({
       ...consent,
       scopes: [
@@ -60,6 +68,15 @@ describe("OAuth consent selections", () => {
     expect(selections).toEqual({
       atproto: true,
       "transition:generic": true,
+      "repo:app.bsky.feed.post": true,
+      "include:example.permissions": true,
+    });
+  });
+
+  it("leaves previously declined scopes alone when generic access starts deselected", () => {
+    expect(initialConsentSelections(consent)).toEqual({
+      atproto: true,
+      "transition:generic": false,
       "repo:app.bsky.feed.post": false,
       "include:example.permissions": false,
     });
@@ -79,17 +96,6 @@ describe("OAuth consent selections", () => {
     expect(selections["include:example.limited"]).toBeUndefined();
   });
 
-  it("leaves superseded scopes alone when the server says nothing is superseded", () => {
-    const selections = updateConsentSelection(
-      { ...consent, transition_supersedes: false },
-      initialConsentSelections(consent),
-      "transition:generic",
-      true,
-    );
-
-    expect(selections["repo:app.bsky.feed.post"]).toBe(false);
-  });
-
   it("only cascades when generic transition access is selected, not deselected", () => {
     const selections = updateConsentSelections(
       consent,
@@ -105,7 +111,7 @@ describe("OAuth consent selections", () => {
 
   it("sets every scope in a section at once", () => {
     const selections = updateConsentSelections(
-      { ...consent, transition_supersedes: false },
+      consent,
       {},
       ["repo:a", "repo:b"],
       true,
@@ -135,6 +141,38 @@ describe("OAuth consent selections", () => {
 });
 
 describe("OAuth consent display helpers", () => {
+  it("gives scopes from an older Tranquil a prose display under their resource", () => {
+    const olderScope = {
+      scope: "repo:app.bsky.feed.post",
+      category: "Repository",
+      required: false,
+      description: "Posts",
+      display_name: "Posts",
+      granted: null,
+    } as unknown as ConsentScope;
+    const olderSet = {
+      nsid: "example.permissions",
+      include_scope: "include:example.permissions",
+      granted: null,
+    } as unknown as ConsentPermissionSet;
+
+    const normalized = normalizeConsentData({
+      ...consent,
+      scopes: [olderScope],
+      permission_sets: [olderSet],
+    });
+
+    expect(normalized.scopes[0]).toMatchObject({
+      legacy: true,
+      display: {
+        resource: "repo",
+        name: "repo:app.bsky.feed.post",
+        lines: [{ name: "repo:app.bsky.feed.post" }],
+      },
+    });
+    expect(normalized.permission_sets?.[0]?.expanded).toEqual([]);
+  });
+
   it("lists each line of a multi-collection scope once", () => {
     const multiCollection = consentScope(
       "repo?collection=app.bsky.feed.like&collection=app.bsky.feed.post&action=create",

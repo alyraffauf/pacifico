@@ -3,6 +3,7 @@ import { readJson, requestParameter } from "../../lib/http.ts";
 import {
   approvedConsentScopes,
   initialConsentSelections,
+  normalizeConsentData,
   transitionScope,
   updateConsentSelections,
   type ConsentData,
@@ -31,7 +32,7 @@ async function fetchConsent(requestUri: string): Promise<ConsentData> {
     }
   }
 
-  return readJson<ConsentData>(response);
+  return normalizeConsentData(await readJson<ConsentData>(response));
 }
 
 async function authorize(
@@ -123,9 +124,17 @@ export function OAuthConsentPage() {
       permissionSet.expanded.some((scope) => scope.restricted),
     ) ?? [];
   const failedSets = consent?.failed_sets ?? [];
-  const rejectedScopes = consent?.rejected_scopes ?? [];
+  // Tranquil keeps one entry per requested token, so the same malformed
+  // scope can be rejected more than once.
+  const rejectedScopes = [
+    ...new Map(
+      (consent?.rejected_scopes ?? []).map((rejected) => [
+        `${rejected.reason}:${rejected.scope}`,
+        rejected,
+      ]),
+    ).values(),
+  ];
   const transitionSelected = selections[transitionScope] === true;
-  const anyDeselected = Object.values(selections).some((selected) => !selected);
 
   function isSuperseded(item: { superseded?: boolean }): boolean {
     return Boolean(
@@ -134,6 +143,17 @@ export function OAuthConsentPage() {
       selections[transitionScope],
     );
   }
+
+  // A superseded scope shows as granted regardless of its saved selection.
+  const supersededScopes = new Set([
+    ...(consent?.scopes ?? []).filter(isSuperseded).map((scope) => scope.scope),
+    ...(consent?.permission_sets ?? [])
+      .filter(isSuperseded)
+      .map((permissionSet) => permissionSet.include_scope),
+  ]);
+  const anyDeselected = Object.entries(selections).some(
+    ([scope, selected]) => !selected && !supersededScopes.has(scope),
+  );
 
   function setScopes(scopes: readonly string[], selected: boolean) {
     if (!consent) return;

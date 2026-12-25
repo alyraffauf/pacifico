@@ -663,6 +663,7 @@
       "permissionSets": "Behörighetspaket",
       "showIncludedScopes": "Visa inkluderade behörigheter ({count})",
       "unavailablePermissions": "Otillgängliga behörigheter",
+      "supersededNote": "Täcks redan av transition:generic",
       "unavailableLimited": "Begränsad av delegering",
       "unavailableFailed": "Kunde inte laddas",
       "unavailableRejected": "Beviljas inte",

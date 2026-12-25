@@ -663,6 +663,7 @@
       "permissionSets": "권한 번들",
       "showIncludedScopes": "포함된 권한 보기 ({count})",
       "unavailablePermissions": "사용할 수 없는 권한",
+      "supersededNote": "transition:generic에 이미 포함됨",
       "unavailableLimited": "위임으로 제한됨",
       "unavailableFailed": "불러오기 실패",
       "unavailableRejected": "부여되지 않음",

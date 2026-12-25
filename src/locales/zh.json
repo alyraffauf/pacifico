@@ -663,6 +663,7 @@
       "permissionSets": "权限包",
       "showIncludedScopes": "显示包含的权限 ({count})",
       "unavailablePermissions": "不可用权限",
+      "supersededNote": "已包含在 transition:generic 中",
       "unavailableLimited": "受委托限制",
       "unavailableFailed": "加载失败",
       "unavailableRejected": "未授予",
