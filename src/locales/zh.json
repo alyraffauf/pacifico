@@ -220,6 +220,7 @@
     "save": "保存更改",
     "success": "DID 文档已更新",
     "saveFailed": "保存 DID 文档失败",
+    "invalidDocument": "DID 文档必须是包含 alsoKnownAs、verificationMethod 和 service 数组的有效 JSON。每个验证方法都需要属于此 DID 的 id、type 和 publicKeyMultibase。每个服务都需要 id 和 serviceEndpoint。",
     "loadFailed": "加载 DID 文档失败",
     "invalidMultibase": "公钥必须是以 'z' 开头的有效 multibase 字符串",
     "helpTitle": "这是什么？",

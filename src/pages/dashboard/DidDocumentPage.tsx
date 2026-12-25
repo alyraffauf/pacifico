@@ -12,7 +12,108 @@ import { useAsync } from "../../hooks/useAsync.ts";
 import { useSession } from "../../hooks/useSession.ts";
 import { api, ApiError } from "../../lib/api.ts";
 import { useTranslation } from "../../lib/i18n.ts";
-import type { DidDocument } from "../../lib/types/api.ts";
+import type { VerificationMethod } from "../../lib/api.ts";
+
+type DidDocumentUpdate = Parameters<typeof api.updateDidDocument>[1];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === "string";
+}
+
+// Only the PDS endpoint is sent, so other services may use any endpoint shape.
+function isService(
+  value: unknown,
+): value is { id: string; serviceEndpoint: unknown } {
+  return isRecord(value) && isString(value.id);
+}
+
+// The PDS stores verification method ids as fragments and prefixes the DID
+// when it renders the document, so a full `did:web:...#key` id would come
+// back as `did:web:...#did:web:...#key`. Strip every leading copy of the
+// account DID so ids already doubled by an earlier save are repaired too.
+// Returns null for an id that names a different DID or no key at all.
+function toFragmentId(id: string, did: string): string | null {
+  let fragment = id.startsWith(`${did}#`) ? id.slice(did.length) : id;
+  while (fragment.startsWith(`#${did}#`)) {
+    fragment = fragment.slice(did.length + 1);
+  }
+  if (
+    fragment === "" ||
+    fragment === "#" ||
+    fragment.startsWith("did:") ||
+    fragment.startsWith("#did:")
+  ) {
+    return null;
+  }
+  return fragment;
+}
+
+function toVerificationMethod(
+  value: unknown,
+  did: string,
+): VerificationMethod | null {
+  if (
+    !isRecord(value) ||
+    !isString(value.id) ||
+    !isString(value.type) ||
+    !isString(value.publicKeyMultibase)
+  ) {
+    return null;
+  }
+  const id = toFragmentId(value.id, did);
+  return id === null
+    ? null
+    : { id, type: value.type, publicKeyMultibase: value.publicKeyMultibase };
+}
+
+function buildDidDocumentUpdate(
+  source: string,
+  did: string,
+): DidDocumentUpdate | null {
+  let document: unknown;
+  try {
+    document = JSON.parse(source);
+  } catch {
+    return null;
+  }
+  if (
+    !isRecord(document) ||
+    !Array.isArray(document.alsoKnownAs) ||
+    !document.alsoKnownAs.every(isString) ||
+    !Array.isArray(document.verificationMethod) ||
+    !Array.isArray(document.service) ||
+    !document.service.every(isService)
+  ) {
+    return null;
+  }
+  const verificationMethods: VerificationMethod[] = [];
+  for (const value of document.verificationMethod) {
+    const method = toVerificationMethod(value, did);
+    if (!method) {
+      return null;
+    }
+    verificationMethods.push(method);
+  }
+  const atprotoService = document.service.find((service) =>
+    service.id.endsWith("#atproto_pds"),
+  );
+  let serviceEndpoint: string | undefined;
+  if (atprotoService) {
+    if (!isString(atprotoService.serviceEndpoint)) {
+      return null;
+    }
+    serviceEndpoint = atprotoService.serviceEndpoint;
+  }
+  return {
+    alsoKnownAs: document.alsoKnownAs,
+    verificationMethods,
+    serviceEndpoint,
+  };
+}
 
 export function DidDocumentPage() {
   const t = useTranslation();
@@ -33,18 +134,15 @@ export function DidDocumentPage() {
     source ?? (document.data ? JSON.stringify(document.data, null, 2) : "");
 
   async function save() {
-    setSaving(true);
     setMessage(null);
+    const update = buildDidDocumentUpdate(documentSource, session.did);
+    if (!update) {
+      setMessage({ tone: "error", text: t("didEditor.invalidDocument") });
+      return;
+    }
+    setSaving(true);
     try {
-      const next = JSON.parse(documentSource) as DidDocument;
-      const atprotoService = next.service.find((service) =>
-        service.id.endsWith("#atproto_pds"),
-      );
-      await api.updateDidDocument(session.accessJwt, {
-        alsoKnownAs: next.alsoKnownAs,
-        verificationMethods: next.verificationMethod,
-        serviceEndpoint: atprotoService?.serviceEndpoint,
-      });
+      await api.updateDidDocument(session.accessJwt, update);
       setMessage({ tone: "success", text: t("didEditor.success") });
       await document.reload();
       setSource(null);

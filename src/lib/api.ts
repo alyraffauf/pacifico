@@ -1261,8 +1261,19 @@ export const api = {
     });
   },
 
-  getDidDocument(token: AccessToken): Promise<DidDocument> {
-    return xrpc("_account.getDidDocument", { token });
+  async getDidDocument(token: AccessToken): Promise<DidDocument> {
+    // Tranquil wraps the document as `{ didDocument }`; accept a bare document too.
+    const response = await xrpc<DidDocument | { didDocument: DidDocument }>(
+      "_account.getDidDocument",
+      { token },
+    );
+    const document =
+      "didDocument" in response ? response.didDocument : response;
+    // Tranquil reports a missing account as `{ error }` in place of the document.
+    if ("error" in document && typeof document.error === "string") {
+      throw new Error(document.error);
+    }
+    return document;
   },
 
   updateDidDocument(

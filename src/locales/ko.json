@@ -220,6 +220,7 @@
     "save": "변경사항 저장",
     "success": "DID 문서가 업데이트되었습니다",
     "saveFailed": "DID 문서 저장에 실패했습니다",
+    "invalidDocument": "DID 문서는 alsoKnownAs, verificationMethod, service 배열을 포함한 올바른 JSON이어야 합니다. 각 검증 방법에는 이 DID의 id, type, publicKeyMultibase가 필요합니다. 각 서비스에는 id와 serviceEndpoint가 필요합니다.",
     "loadFailed": "DID 문서 로드에 실패했습니다",
     "invalidMultibase": "공개 키는 'z'로 시작하는 유효한 multibase 문자열이어야 합니다",
     "helpTitle": "이것은 무엇인가요?",
