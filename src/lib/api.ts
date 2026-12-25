@@ -334,6 +334,7 @@ export const api = {
         discordUsername: params.discordUsername,
         telegramUsername: params.telegramUsername,
         signalUsername: params.signalUsername,
+        requestUri: params.requestUri,
       }),
       authentication: byodToken
         ? { type: "bearer", token: byodToken }
@@ -1163,6 +1164,7 @@ export const api = {
       discordUsername?: string;
       telegramUsername?: string;
       signalUsername?: string;
+      requestUri?: string;
     },
     byodToken?: string,
   ): Promise<PasskeyAccountCreateResponse> {

@@ -278,4 +278,31 @@ describe("api façade", () => {
     expect(headers.get("authorization")).toBe("Bearer service");
     expect(headers.has("dpop")).toBe(false);
   });
+
+  it("binds created accounts to the OAuth request", async () => {
+    const fetchMock = vi.fn<FetchCall>(async () =>
+      json({ did: "did:plc:test", handle: "alice.test" }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const requestUri = "urn:ietf:params:oauth:request_uri:test";
+
+    await api.createAccount({
+      handle: "alice.test",
+      email: "alice@example.com",
+      password: "password",
+      requestUri,
+    });
+    await api.createPasskeyAccount({
+      handle: unsafeAsHandle("alice.test"),
+      requestUri,
+    });
+
+    const bodies = fetchMock.mock.calls.map(([, init]) =>
+      JSON.parse(String(init?.body)),
+    );
+    expect(bodies).toEqual([
+      expect.objectContaining({ requestUri }),
+      expect.objectContaining({ requestUri }),
+    ]);
+  });
 });

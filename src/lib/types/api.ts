@@ -159,11 +159,14 @@ export interface CreateAccountParams {
   discordUsername?: string;
   telegramUsername?: string;
   signalUsername?: string;
+  requestUri?: string;
 }
 
 export interface CreateAccountResult {
   handle: Handle;
   did: Did;
+  accessJwt?: AccessToken;
+  refreshJwt?: RefreshToken;
   verificationRequired: boolean;
   verificationChannel: VerificationChannel;
 }
@@ -197,6 +200,7 @@ export interface ServerDescription {
   version?: string;
   availableCommsChannels?: VerificationChannel[];
   selfHostedDidWebEnabled?: boolean;
+  channelVerificationRequired?: boolean;
   telegramBotUsername?: string;
   discordBotUsername?: string;
   discordAppId?: string;
