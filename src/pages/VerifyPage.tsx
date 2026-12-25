@@ -71,6 +71,7 @@ export function VerifyPage() {
   const [params] = useSearchParams();
   const mode = getVerificationMode(params);
   const pending = useMemo(() => {
+    if (mode !== "signup") return null;
     const stored = parsePendingVerification(localStorage.getItem(storageKey));
     if (stored) return stored;
     const did = params.get("did");
@@ -81,7 +82,7 @@ export function VerifyPage() {
     const fromQuery = { did: unsafeAsDid(did), handle, channel };
     localStorage.setItem(storageKey, JSON.stringify(fromQuery));
     return fromQuery;
-  }, [params]);
+  }, [mode, params]);
   const [server, setServer] = useState<ChannelVerificationServer | null>(null);
   const [identifier, setIdentifier] = useState(params.get("identifier") ?? "");
   const [newEmail, setNewEmail] = useState("");
@@ -156,14 +157,14 @@ export function VerifyPage() {
   useEffect(() => {
     if (
       mode !== "token" ||
-      !code.trim() ||
-      !identifier.trim() ||
+      !params.get("token")?.trim() ||
+      !params.get("identifier")?.trim() ||
       autoSubmitted.current
     )
       return;
     autoSubmitted.current = true;
     void verifyToken();
-  }, [code, identifier, mode, verifyToken]);
+  }, [mode, params, verifyToken]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -211,17 +212,11 @@ export function VerifyPage() {
     if (!resendDid) return;
     setSubmitting(true);
     setError(null);
-    try {
-      const result = await resendVerification(resendDid);
-      if (!result.ok) throw result.error;
-      setMessage("A new verification code was sent.");
-    } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : "Could not resend the code.",
-      );
-    } finally {
-      setSubmitting(false);
-    }
+    setMessage(null);
+    const result = await resendVerification(resendDid);
+    if (result.ok) setMessage("A new verification code was sent.");
+    else setError(result.error.message || "Could not resend the code.");
+    setSubmitting(false);
   }
 
   if (mode === "email-authorize-success") {

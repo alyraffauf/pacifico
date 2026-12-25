@@ -143,4 +143,65 @@ describe("verification page", () => {
       await screen.findByText("A new verification code was sent."),
     ).toBeInTheDocument();
   });
+
+  it("waits for the user to submit a manually entered token", async () => {
+    render(
+      <MemoryRouter initialEntries={["/app/verify?type=token"]}>
+        <VerifyPage />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText("Email or account identifier"), {
+      target: { value: "a" },
+    });
+    fireEvent.change(screen.getByLabelText("Verification code"), {
+      target: { value: "1" },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(mocks.verifyToken).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Verify" }));
+    await waitFor(() =>
+      expect(mocks.verifyToken).toHaveBeenCalledWith("1", "a", undefined),
+    );
+  });
+
+  it("shows the token form even when a bot signup is pending", () => {
+    localStorage.setItem(
+      "tranquil_pds_pending_verification",
+      JSON.stringify({
+        did: "did:plc:bob",
+        handle: "bob.example.com",
+        channel: "telegram",
+      }),
+    );
+    render(
+      <MemoryRouter
+        initialEntries={["/app/verify?type=token&did=did%3Aplc%3Aalice"]}
+      >
+        <VerifyPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByLabelText("Verification code")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Resend code" }),
+    ).toBeInTheDocument();
+  });
+
+  it("reports why a resend failed", async () => {
+    authMocks.resendVerification.mockResolvedValue({
+      ok: false,
+      error: { type: "validation", message: "Account already verified" },
+    });
+    render(
+      <MemoryRouter
+        initialEntries={["/app/verify?type=token&did=did%3Aplc%3Aalice"]}
+      >
+        <VerifyPage />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Resend code" }));
+    expect(
+      await screen.findByText("Account already verified"),
+    ).toBeInTheDocument();
+  });
 });

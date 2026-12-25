@@ -23,7 +23,6 @@
   },
   "dependencies": {
     "@atcute/atproto": "4.0.4",
-    "@atcute/bluesky": "4.0.20",
     "@atcute/client": "5.1.1",
     "@atcute/crypto": "^2.4.4",
     "@atcute/multibase": "^1.2.5",

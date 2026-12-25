@@ -1277,19 +1277,6 @@ export const api = {
     ) as ArrayBuffer;
   },
 
-  async importRepo(token: AccessToken, car: Uint8Array): Promise<void> {
-    await unwrapAtcute(
-      client.post("com.atproto.repo.importRepo", {
-        headers: {
-          ...withToken(token),
-          "Content-Type": "application/vnd.ipld.car",
-        },
-        input: car,
-        as: null,
-      }),
-    );
-  },
-
   async getSsoLinkedAccounts(
     token: AccessToken,
   ): Promise<{ accounts: SsoLinkedAccount[] }> {

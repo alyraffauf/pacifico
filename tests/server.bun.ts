@@ -74,18 +74,20 @@ describe("Pacifico server", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
-  it("advertises granular OAuth scopes without rpc or transition scopes", async () => {
+  it("advertises only granular OAuth scopes the PDS accepts", async () => {
     const response = await handler()(
       new Request("https://pds.example.com/oauth-client-metadata.json"),
     );
 
     const scopes: string[] = (await response.json()).scope.split(" ");
-    expect(scopes).toContain("atproto");
-    expect(scopes).toContain("repo:*");
-    expect(scopes).toContain("account:*?action=manage");
-    expect(scopes.filter((scope) => scope.startsWith("rpc:"))).toEqual([]);
-    expect(scopes.filter((scope) => scope.startsWith("transition:"))).toEqual(
-      [],
+    expect(scopes.toSorted()).toEqual(
+      [
+        "account:*?action=manage",
+        "atproto",
+        "blob:*/*",
+        "identity:*",
+        "repo:*",
+      ].toSorted(),
     );
   });
 

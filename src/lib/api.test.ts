@@ -139,30 +139,22 @@ describe("api façade", () => {
     );
   });
 
-  it("preserves uploaded media types and CAR bytes", async () => {
+  it("preserves uploaded media types", async () => {
     const fetchMock = vi
       .fn<FetchCall>()
-      .mockResolvedValueOnce(json({ blob: { mimeType: "image/png" } }))
-      .mockResolvedValueOnce(new Response(null, { status: 200 }));
+      .mockResolvedValueOnce(json({ blob: { mimeType: "image/png" } }));
     vi.stubGlobal("fetch", fetchMock);
     const image = new File([new Uint8Array([1, 2])], "image.png", {
       type: "image/png",
     });
-    const car = new Uint8Array([3, 4, 5]);
 
     await api.uploadBlob(unsafeAsAccessToken("access"), image);
-    await api.importRepo(unsafeAsAccessToken("access"), car);
 
     const uploadInit = fetchMock.mock.calls[0]?.[1];
     expect(new Headers(uploadInit?.headers).get("content-type")).toBe(
       "image/png",
     );
     expect(uploadInit?.body).toBe(image);
-    const importInit = fetchMock.mock.calls[1]?.[1];
-    expect(new Headers(importInit?.headers).get("content-type")).toBe(
-      "application/vnd.ipld.car",
-    );
-    expect(importInit?.body).toBe(car);
   });
 
   it("strips the spec's leading dot from describeServer user domains", async () => {
