@@ -24,25 +24,29 @@ function isString(value: unknown): value is string {
   return typeof value === "string";
 }
 
+// Only the PDS endpoint is sent, so other services may use any endpoint shape.
 function isService(
   value: unknown,
-): value is { id: string; serviceEndpoint: string } {
-  return (
-    isRecord(value) && isString(value.id) && isString(value.serviceEndpoint)
-  );
+): value is { id: string; serviceEndpoint: unknown } {
+  return isRecord(value) && isString(value.id);
 }
 
 // The PDS stores verification method ids as fragments and prefixes the DID
 // when it renders the document, so a full `did:web:...#key` id would come
 // back as `did:web:...#did:web:...#key`. Strip every leading copy of the
 // account DID so ids already doubled by an earlier save are repaired too.
-// Returns null for an id that names a different DID.
+// Returns null for an id that names a different DID or no key at all.
 function toFragmentId(id: string, did: string): string | null {
   let fragment = id.startsWith(`${did}#`) ? id.slice(did.length) : id;
   while (fragment.startsWith(`#${did}#`)) {
     fragment = fragment.slice(did.length + 1);
   }
-  if (fragment.startsWith("did:") || fragment.startsWith("#did:")) {
+  if (
+    fragment === "" ||
+    fragment === "#" ||
+    fragment.startsWith("did:") ||
+    fragment.startsWith("#did:")
+  ) {
     return null;
   }
   return fragment;
@@ -97,10 +101,14 @@ function buildDidDocumentUpdate(
   const atprotoService = document.service.find((service) =>
     service.id.endsWith("#atproto_pds"),
   );
+  const serviceEndpoint = atprotoService?.serviceEndpoint;
+  if (serviceEndpoint !== undefined && !isString(serviceEndpoint)) {
+    return null;
+  }
   return {
     alsoKnownAs: document.alsoKnownAs,
     verificationMethods,
-    serviceEndpoint: atprotoService?.serviceEndpoint,
+    serviceEndpoint,
   };
 }
 

@@ -157,6 +157,36 @@ describe("DidDocumentPage", () => {
     );
   });
 
+  it("saves when another service uses an object endpoint", async () => {
+    const update = vi
+      .spyOn(api, "updateDidDocument")
+      .mockResolvedValue({ success: true });
+
+    renderPage();
+    await replaceSource(
+      JSON.stringify({
+        ...didDocument,
+        service: [
+          ...didDocument.service,
+          {
+            id: "#other",
+            type: "Other",
+            serviceEndpoint: { uri: "https://other.example.com" },
+          },
+        ],
+      }),
+    );
+
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(
+        session.accessJwt,
+        expect.objectContaining({
+          serviceEndpoint: "https://pds.example.com",
+        }),
+      ),
+    );
+  });
+
   it.each([
     ["malformed JSON", "{ not json"],
     [
@@ -164,6 +194,15 @@ describe("DidDocumentPage", () => {
       JSON.stringify({ ...didDocument, service: undefined }),
     ],
     ["a wrapped document", JSON.stringify({ didDocument })],
+    [
+      "an empty key fragment",
+      JSON.stringify({
+        ...didDocument,
+        verificationMethod: [
+          { id: "#", type: "Multikey", publicKeyMultibase: atprotoKey },
+        ],
+      }),
+    ],
     [
       "a key id on another DID",
       JSON.stringify({
