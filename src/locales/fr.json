@@ -135,6 +135,7 @@
     "unverified": "Non vérifié",
     "navAppPasswords": "Mots de passe d'application",
     "navSessions": "Sessions actives",
+    "navConnectedApps": "Applications connectées",
     "navInviteCodes": "Codes d'invitation",
     "navSettings": "Général",
     "navSecurity": "Sécurité",
@@ -352,10 +353,25 @@
     "failedToRevokeAll": "Échec de la révocation des sessions",
     "created": "Créée :",
     "expires": "Expire :",
+    "scopes": "Portées :",
     "daysAgo": "Il y a {count} jour(s)",
     "hoursAgo": "Il y a {count} heure(s)",
     "minutesAgo": "Il y a {count} minute(s)",
     "justNow": "À l'instant"
+  },
+  "connectedApps": {
+    "description": "Vérifiez les applications auxquelles vous vous êtes connecté avec OAuth, les autorisations qu'elles mémorisent et leurs sessions actives.",
+    "noApps": "Aucune application n'est connectée à votre compte.",
+    "failedToLoad": "Échec du chargement des applications connectées",
+    "rememberedChoices": "Choix mémorisés",
+    "noRememberedChoices": "Cette application demande votre consentement à chaque fois.",
+    "revoke": "Révoquer",
+    "revokeChoices": "Révoquer les choix mémorisés",
+    "revokeChoicesFor": "Révoquer les choix mémorisés pour {app}",
+    "revokeSessionFor": "Révoquer la session {app} créée le {created}",
+    "revokeConfirm": "Révoquer vos choix mémorisés pour {app} ? L'application vous demandera à nouveau votre consentement lors de votre prochaine connexion.",
+    "choicesRevoked": "Choix révoqués",
+    "failedToRevoke": "Échec de la révocation des choix"
   },
   "inviteCodes": {
     "description": "Partagez un code à usage unique pour permettre à une personne de créer un compte.",

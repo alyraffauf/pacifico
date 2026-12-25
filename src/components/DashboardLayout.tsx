@@ -1,6 +1,7 @@
 import {
   IconAddressBook,
   IconAdjustments,
+  IconApps,
   IconBook,
   IconBraces,
   IconChevronDown,
@@ -64,6 +65,11 @@ const navigationItems: NavigationItem[] = [
     path: "sessions",
     labelKey: "dashboard.navSessions",
     icon: IconDeviceDesktop,
+  },
+  {
+    path: "connected-apps",
+    labelKey: "dashboard.navConnectedApps",
+    icon: IconApps,
   },
   {
     path: "app-passwords",

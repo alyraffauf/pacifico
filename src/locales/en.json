@@ -135,6 +135,7 @@
     "unverified": "Unverified",
     "navAppPasswords": "App Passwords",
     "navSessions": "Active Sessions",
+    "navConnectedApps": "Connected Apps",
     "navInviteCodes": "Invite Codes",
     "navSettings": "General",
     "navSecurity": "Security",
@@ -352,10 +353,25 @@
     "failedToRevokeAll": "Failed to revoke sessions",
     "created": "Created:",
     "expires": "Expires:",
+    "scopes": "Scopes:",
     "daysAgo": "{count} day(s) ago",
     "hoursAgo": "{count} hour(s) ago",
     "minutesAgo": "{count} minute(s) ago",
     "justNow": "Just now"
+  },
+  "connectedApps": {
+    "description": "Review apps you've signed in to with OAuth, the permissions they remember, and their active sessions.",
+    "noApps": "No apps are connected to your account.",
+    "failedToLoad": "Failed to load connected apps",
+    "rememberedChoices": "Remembered Choices",
+    "noRememberedChoices": "This app asks for your consent every time.",
+    "revoke": "Revoke",
+    "revokeChoices": "Revoke Remembered Choices",
+    "revokeChoicesFor": "Revoke remembered choices for {app}",
+    "revokeSessionFor": "Revoke {app} session created {created}",
+    "revokeConfirm": "Revoke your remembered choices for {app}? It will ask for your consent again the next time you sign in.",
+    "choicesRevoked": "Choices revoked",
+    "failedToRevoke": "Failed to revoke choices"
   },
   "inviteCodes": {
     "description": "Share a one-time code to let someone create an account.",

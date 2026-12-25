@@ -49,6 +49,7 @@ import type {
   GetInviteCodesResponse,
   InviteCodeInfo,
   LegacyLoginPreference,
+  ListConnectedAppsResponse,
   ListPasskeysResponse,
   ListRecordsResponse,
   ListReposResponse,
@@ -773,6 +774,21 @@ export const api = {
     return xrpc("_account.revokeAllSessions", {
       method: "POST",
       token,
+    });
+  },
+
+  listConnectedApps(token: AccessToken): Promise<ListConnectedAppsResponse> {
+    return xrpc("_account.listConnectedApps", { token });
+  },
+
+  revokeAppChoices(
+    token: AccessToken,
+    clientId: string,
+  ): Promise<SuccessResponse> {
+    return xrpc("_account.revokeAppChoices", {
+      method: "POST",
+      token,
+      body: { clientId },
     });
   },
 
