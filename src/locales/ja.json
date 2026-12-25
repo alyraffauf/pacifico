@@ -220,6 +220,7 @@
     "save": "変更を保存",
     "success": "DID ドキュメントを更新しました",
     "saveFailed": "DIDドキュメントの保存に失敗しました",
+    "invalidDocument": "DIDドキュメントは、alsoKnownAs、verificationMethod、service の配列を含む有効なJSONである必要があります。",
     "loadFailed": "DIDドキュメントの読み込みに失敗しました",
     "invalidMultibase": "公開キーは'z'で始まる有効なmultibase文字列である必要があります",
     "helpTitle": "これは何ですか？",

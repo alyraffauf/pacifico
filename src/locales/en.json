@@ -220,6 +220,7 @@
     "save": "Save Changes",
     "success": "DID document updated successfully",
     "saveFailed": "Failed to save DID document",
+    "invalidDocument": "The DID document must be valid JSON with alsoKnownAs, verificationMethod, and service arrays.",
     "loadFailed": "Failed to load DID document",
     "invalidMultibase": "Public key must be a valid multibase string starting with 'z'",
     "helpTitle": "What is this?",

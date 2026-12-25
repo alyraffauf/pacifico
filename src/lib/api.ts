@@ -1261,8 +1261,13 @@ export const api = {
     });
   },
 
-  getDidDocument(token: AccessToken): Promise<DidDocument> {
-    return xrpc("_account.getDidDocument", { token });
+  async getDidDocument(token: AccessToken): Promise<DidDocument> {
+    // Tranquil wraps the document as `{ didDocument }`; accept a bare document too.
+    const response = await xrpc<DidDocument | { didDocument: DidDocument }>(
+      "_account.getDidDocument",
+      { token },
+    );
+    return "didDocument" in response ? response.didDocument : response;
   },
 
   updateDidDocument(

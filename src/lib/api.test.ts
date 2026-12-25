@@ -331,4 +331,25 @@ describe("api façade", () => {
       expect.objectContaining({ requestUri }),
     ]);
   });
+
+  it.each([
+    ["wrapped in didDocument", (doc: unknown) => ({ didDocument: doc })],
+    ["bare", (doc: unknown) => doc],
+  ])("returns the DID document when the response is %s", async (_, wrap) => {
+    const didDocument = {
+      "@context": ["https://www.w3.org/ns/did/v1"],
+      id: "did:web:alice.example.com",
+      alsoKnownAs: ["at://alice.example.com"],
+      verificationMethod: [],
+      service: [],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<FetchCall>(async () => json(wrap(didDocument))),
+    );
+
+    await expect(
+      api.getDidDocument(unsafeAsAccessToken("access")),
+    ).resolves.toEqual(didDocument);
+  });
 });

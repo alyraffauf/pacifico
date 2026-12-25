@@ -220,6 +220,7 @@
     "save": "Tallenna muutokset",
     "success": "DID-dokumentti päivitetty onnistuneesti",
     "saveFailed": "DID-dokumentin tallennus epäonnistui",
+    "invalidDocument": "DID-dokumentin on oltava kelvollista JSONia, jossa on alsoKnownAs-, verificationMethod- ja service-taulukot.",
     "loadFailed": "DID-dokumentin lataus epäonnistui",
     "invalidMultibase": "Julkisen avaimen on oltava kelvollinen multibase-merkkijono, joka alkaa 'z':llä",
     "helpTitle": "Mikä tämä on?",

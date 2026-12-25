@@ -12,7 +12,83 @@ import { useAsync } from "../../hooks/useAsync.ts";
 import { useSession } from "../../hooks/useSession.ts";
 import { api, ApiError } from "../../lib/api.ts";
 import { useTranslation } from "../../lib/i18n.ts";
-import type { DidDocument } from "../../lib/types/api.ts";
+import type {
+  DidDocument,
+  ServiceEndpoint,
+  VerificationMethod,
+} from "../../lib/types/api.ts";
+
+type DidDocumentUpdate = Parameters<typeof api.updateDidDocument>[1];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isVerificationMethod(value: unknown): value is VerificationMethod {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.type === "string" &&
+    typeof value.publicKeyMultibase === "string"
+  );
+}
+
+function isServiceEndpoint(value: unknown): value is ServiceEndpoint {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.serviceEndpoint === "string"
+  );
+}
+
+function parseDidDocument(source: string): DidDocument | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(source);
+  } catch {
+    return null;
+  }
+  if (
+    !isRecord(parsed) ||
+    !Array.isArray(parsed.alsoKnownAs) ||
+    !parsed.alsoKnownAs.every((entry) => typeof entry === "string") ||
+    !Array.isArray(parsed.verificationMethod) ||
+    !parsed.verificationMethod.every(isVerificationMethod) ||
+    !Array.isArray(parsed.service) ||
+    !parsed.service.every(isServiceEndpoint)
+  ) {
+    return null;
+  }
+  return parsed as unknown as DidDocument;
+}
+
+// The PDS stores verification method ids as fragments and prefixes the DID
+// when it renders the document, so a full `did:web:...#key` id would come
+// back as `did:web:...#did:web:...#key`.
+function toFragmentId(id: string, did: string): string {
+  return id.startsWith(`${did}#`) ? id.slice(did.length) : id;
+}
+
+function buildDidDocumentUpdate(
+  source: string,
+  did: string,
+): DidDocumentUpdate | null {
+  const document = parseDidDocument(source);
+  if (!document) {
+    return null;
+  }
+  const atprotoService = document.service.find((service) =>
+    service.id.endsWith("#atproto_pds"),
+  );
+  return {
+    alsoKnownAs: document.alsoKnownAs,
+    verificationMethods: document.verificationMethod.map((method) => ({
+      ...method,
+      id: toFragmentId(method.id, did),
+    })),
+    serviceEndpoint: atprotoService?.serviceEndpoint,
+  };
+}
 
 export function DidDocumentPage() {
   const t = useTranslation();
@@ -33,18 +109,15 @@ export function DidDocumentPage() {
     source ?? (document.data ? JSON.stringify(document.data, null, 2) : "");
 
   async function save() {
-    setSaving(true);
     setMessage(null);
+    const update = buildDidDocumentUpdate(documentSource, session.did);
+    if (!update) {
+      setMessage({ tone: "error", text: t("didEditor.invalidDocument") });
+      return;
+    }
+    setSaving(true);
     try {
-      const next = JSON.parse(documentSource) as DidDocument;
-      const atprotoService = next.service.find((service) =>
-        service.id.endsWith("#atproto_pds"),
-      );
-      await api.updateDidDocument(session.accessJwt, {
-        alsoKnownAs: next.alsoKnownAs,
-        verificationMethods: next.verificationMethod,
-        serviceEndpoint: atprotoService?.serviceEndpoint,
-      });
+      await api.updateDidDocument(session.accessJwt, update);
       setMessage({ tone: "success", text: t("didEditor.success") });
       await document.reload();
       setSource(null);
