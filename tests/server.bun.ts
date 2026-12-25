@@ -16,7 +16,7 @@ beforeAll(async () => {
   );
   await Bun.write(
     join(distributionDirectory, "oauth-client-metadata.json"),
-    '{"client_id":"https://__FRONTEND_HOSTNAME__/oauth-client-metadata.json"}',
+    Bun.file(join(import.meta.dir, "../public/oauth-client-metadata.json")),
   );
   await Bun.write(
     join(distributionDirectory, "assets/app-abc123.js"),
@@ -65,10 +65,28 @@ describe("Pacifico server", () => {
       new Request("https://pds.example.com/oauth-client-metadata.json"),
     );
 
-    expect(await response.json()).toEqual({
-      client_id: "https://pds.example.com/oauth-client-metadata.json",
-    });
+    const metadata = await response.json();
+    expect(metadata.client_id).toBe(
+      "https://pds.example.com/oauth-client-metadata.json",
+    );
+    expect(metadata.client_uri).toBe("https://pds.example.com");
+    expect(metadata.redirect_uris).toEqual(["https://pds.example.com/app/"]);
     expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("advertises granular OAuth scopes without rpc or transition scopes", async () => {
+    const response = await handler()(
+      new Request("https://pds.example.com/oauth-client-metadata.json"),
+    );
+
+    const scopes: string[] = (await response.json()).scope.split(" ");
+    expect(scopes).toContain("atproto");
+    expect(scopes).toContain("repo:*");
+    expect(scopes).toContain("account:*?action=manage");
+    expect(scopes.filter((scope) => scope.startsWith("rpc:"))).toEqual([]);
+    expect(scopes.filter((scope) => scope.startsWith("transition:"))).toEqual(
+      [],
+    );
   });
 
   it("rejects a mismatched host", async () => {

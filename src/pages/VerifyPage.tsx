@@ -61,7 +61,7 @@ function getVerificationMode(params: URLSearchParams): VerificationMode {
   if (params.get("type") === "email-authorize-success")
     return "email-authorize-success";
   if (params.get("type") === "email-update") return "email-update";
-  if (params.has("token")) return "token";
+  if (params.has("token") || params.get("type") === "token") return "token";
   return "signup";
 }
 
@@ -92,6 +92,13 @@ export function VerifyPage() {
   const autoSubmitted = useRef(false);
 
   const session = auth.kind === "authenticated" ? auth.session : null;
+  const tokenDid = mode === "token" ? params.get("did") : null;
+  const resendDid =
+    mode === "signup"
+      ? pending?.did
+      : tokenDid
+        ? unsafeAsDid(tokenDid)
+        : undefined;
   const usesBotVerification = Boolean(
     pending && hasBotVerification(pending.channel),
   );
@@ -201,15 +208,12 @@ export function VerifyPage() {
   }
 
   async function resend() {
+    if (!resendDid) return;
     setSubmitting(true);
     setError(null);
     try {
-      if (mode === "signup" && pending) {
-        const result = await resendVerification(pending.did);
-        if (!result.ok) throw result.error;
-      } else {
-        await api.resendMigrationVerification("email", identifier.trim());
-      }
+      const result = await resendVerification(resendDid);
+      if (!result.ok) throw result.error;
       setMessage("A new verification code was sent.");
     } catch (caught) {
       setError(
@@ -296,15 +300,11 @@ export function VerifyPage() {
           <Button disabled={submitting}>
             {submitting ? "Working" : "Verify"}
           </Button>
-          {mode !== "email-update" ? (
+          {mode === "signup" || (mode === "token" && tokenDid) ? (
             <Button
               type="button"
               variant="secondary"
-              disabled={
-                submitting ||
-                (mode === "token" && !identifier.trim()) ||
-                (mode === "signup" && !pending)
-              }
+              disabled={submitting || !resendDid}
               onClick={() => void resend()}
             >
               Resend code

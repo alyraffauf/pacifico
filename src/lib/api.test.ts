@@ -1,9 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  unsafeAsAccessToken,
-  unsafeAsDid,
-  unsafeAsHandle,
-} from "./types/branded.ts";
+import { unsafeAsAccessToken, unsafeAsDid } from "./types/branded.ts";
 
 vi.mock("./oauth.ts", () => ({
   createDPoPProofForRequest: vi.fn<
@@ -305,28 +301,6 @@ describe("api façade", () => {
       request_uri: "urn:ietf:params:oauth:request_uri:test",
       delegated_did: "did:plc:delegate",
     });
-  });
-
-  it("keeps service-auth account creation on Bearer authentication", async () => {
-    const fetchMock = vi.fn<FetchCall>(async () =>
-      json({
-        did: "did:plc:test",
-        handle: "alice.test",
-        accessJwt: "access",
-        refreshJwt: "refresh",
-      }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-
-    await api.createAccountWithServiceAuth("service", {
-      did: unsafeAsDid("did:plc:test"),
-      handle: unsafeAsHandle("alice.test"),
-      password: "password",
-    });
-
-    const headers = new Headers(fetchMock.mock.calls[0]?.[1]?.headers);
-    expect(headers.get("authorization")).toBe("Bearer service");
-    expect(headers.has("dpop")).toBe(false);
   });
 
   it("binds created accounts to the OAuth request", async () => {

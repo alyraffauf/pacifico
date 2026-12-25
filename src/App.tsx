@@ -29,10 +29,6 @@ const RegisterPage = page(
 );
 const VerifyPage = page(() => import("./pages/VerifyPage.tsx"), "VerifyPage");
 const ActAsPage = page(() => import("./pages/ActAsPage.tsx"), "ActAsPage");
-const MigrationPage = page(
-  () => import("./pages/MigrationPage.tsx"),
-  "MigrationPage",
-);
 const RecoverPasskeyPage = page(
   () => import("./pages/AccountRecoveryPages.tsx"),
   "RecoverPasskeyPage",
@@ -199,7 +195,6 @@ export default function App() {
           <Route path="/app/register" element={<RegisterPage />} />
           <Route path="/app/verify" element={<VerifyPage />} />
           <Route path="/app/act-as" element={<ActAsPage />} />
-          <Route path="/app/migrate" element={<MigrationPage />} />
           <Route path="/app/oauth/register" element={<RegisterPage />} />
           <Route
             path="/app/oauth/register-password"

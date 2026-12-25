@@ -43,9 +43,6 @@ export function HomePage() {
                   Create account
                 </Link>
               </div>
-              <p className="mt-4 text-sm sm:mt-5">
-                <Link to="/app/migrate">Move an existing account here</Link>
-              </p>
             </div>
           </PageContainer>
         </section>

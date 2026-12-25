@@ -12,7 +12,6 @@ export const routes = {
 
   actAs: "/act-as",
   didDocument: "/did-document",
-  migrate: "/migrate",
   admin: "/admin",
   about: "/about",
   verify: "/verify",
@@ -42,7 +41,13 @@ export function isValidRoute(path: string): path is Route {
 }
 
 export interface RouteParams {
-  [routes.verify]: { token?: string; email?: string };
+  [routes.verify]: {
+    type?: string;
+    token?: string;
+    identifier?: string;
+    did?: string;
+    request_uri?: string;
+  };
   [routes.resetPassword]: { token?: string };
   [routes.recoverPasskey]: { token?: string; did?: string };
   [routes.oauthLogin]: { request_uri?: string; error?: string };
@@ -53,7 +58,6 @@ export interface RouteParams {
   [routes.oauthPasskey]: { request_uri?: string };
   [routes.oauthDelegation]: { request_uri?: string; delegated_did?: string };
   [routes.oauthError]: { error?: string; error_description?: string };
-  [routes.migrate]: { code?: string; state?: string };
   [routes.oauthSsoRegister]: { token?: string };
   [routes.oauthRegister]: { request_uri?: string };
   [routes.oauthRegisterSso]: { request_uri?: string };

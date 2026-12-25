@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { VerifyPage } from "./VerifyPage.tsx";
@@ -14,10 +14,12 @@ vi.mock("../lib/api.ts", () => ({
   api: mocks,
 }));
 
-vi.mock("../lib/auth.ts", () => ({
+const authMocks = vi.hoisted(() => ({
   confirmSignup: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   resendVerification: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }));
+
+vi.mock("../lib/auth.ts", () => authMocks);
 
 vi.mock("../hooks/useAuthState.ts", () => ({
   useAuthState: () => ({ kind: "unauthenticated" }),
@@ -25,12 +27,15 @@ vi.mock("../hooks/useAuthState.ts", () => ({
 
 describe("verification page", () => {
   beforeEach(() => {
+    localStorage.clear();
+    authMocks.resendVerification.mockReset();
+    authMocks.resendVerification.mockResolvedValue({ ok: true });
     mocks.describeServer.mockResolvedValue({
       telegramBotUsername: "tranquil_bot",
     });
     mocks.checkChannelVerified.mockResolvedValue({ verified: false });
     mocks.verifyToken.mockResolvedValue({
-      purpose: "migration",
+      purpose: "signup",
       channel: "email",
     });
   });
@@ -101,5 +106,41 @@ describe("verification page", () => {
     expect(
       screen.queryByLabelText("Verification code"),
     ).not.toBeInTheDocument();
+  });
+
+  it("opens token verification from a type=token link without a token", () => {
+    render(
+      <MemoryRouter initialEntries={["/app/verify?type=token"]}>
+        <VerifyPage />
+      </MemoryRouter>,
+    );
+    expect(
+      screen.getByRole("heading", { name: "Verify a token" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Email or account identifier"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Resend code" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("resends a token verification code to the DID in the link", async () => {
+    render(
+      <MemoryRouter
+        initialEntries={["/app/verify?type=token&did=did%3Aplc%3Aalice"]}
+      >
+        <VerifyPage />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Resend code" }));
+    await waitFor(() =>
+      expect(authMocks.resendVerification).toHaveBeenCalledWith(
+        "did:plc:alice",
+      ),
+    );
+    expect(
+      await screen.findByText("A new verification code was sent."),
+    ).toBeInTheDocument();
   });
 });
