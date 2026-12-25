@@ -59,7 +59,9 @@ function renderRegister(path: string) {
   );
 }
 
-function stubFetch(routes: Record<string, (init?: RequestInit) => Response>) {
+function stubFetch(
+  routes: Record<string, (init?: RequestInit) => Response | Promise<Response>>,
+) {
   const fetchMock = vi.fn<FetchCall>(async (input, init) => {
     const url = String(input);
     const route = Object.keys(routes).find((prefix) => url.startsWith(prefix));
@@ -198,6 +200,7 @@ describe("registration page", () => {
       "recovery-password",
     );
     expect(mocks.api.confirmSignup).not.toHaveBeenCalled();
+    expect(localStorage.length).toBe(0);
   });
 
   it("shows why the server rejects a reserved handle", async () => {
@@ -219,7 +222,141 @@ describe("registration page", () => {
     await user.type(screen.getByLabelText("Confirm password"), "password1");
     await user.type(screen.getByLabelText("Email"), "alice@example.com");
     await user.click(screen.getByRole("button", { name: "Create account" }));
-    expect(await screen.findAllByText("Reserved handle")).toHaveLength(2);
+    expect(screen.getByText("Reserved handle")).toBeInTheDocument();
     expect(mocks.api.createAccount).not.toHaveBeenCalled();
+  });
+
+  it("uses one normalized domain for the availability check and the new handle", async () => {
+    mocks.api.describeServer.mockResolvedValue({
+      availableUserDomains: [".pds.test"],
+      inviteCodeRequired: false,
+      did: "did:web:pds.test",
+      availableCommsChannels: ["email"],
+    });
+    const fetchMock = stubFetch({
+      "/oauth/sso/check-handle-available": () => json({ available: true }),
+    });
+    const user = userEvent.setup();
+    renderRegister("/app/oauth/register-password");
+
+    await fillPasswordForm(user);
+    expect(
+      await screen.findByText("@alice.pds.test is available"),
+    ).toBeInTheDocument();
+    expect(String(fetchMock.mock.calls.at(-1)?.[0])).toBe(
+      "/oauth/sso/check-handle-available?handle=alice&domain=pds.test",
+    );
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+
+    expect(mocks.api.createAccount).toHaveBeenCalledWith(
+      expect.objectContaining({ handle: "alice.pds.test" }),
+      undefined,
+    );
+  });
+
+  it("ignores an availability answer for a handle the user has since changed", async () => {
+    let answerAdmin: (response: Response) => void = () => undefined;
+    stubFetch({
+      "/oauth/sso/check-handle-available?handle=admin&": () =>
+        new Promise<Response>((resolve) => {
+          answerAdmin = resolve;
+        }),
+      "/oauth/sso/check-handle-available?handle=alice&": () =>
+        json({ available: true }),
+    });
+    const user = userEvent.setup();
+    renderRegister("/app/oauth/register-password");
+
+    const handle = await screen.findByLabelText("Handle");
+    await user.type(handle, "admin");
+    await screen.findByText("Checking @admin.pds.test");
+    await user.clear(handle);
+    await user.type(handle, "alice");
+    expect(
+      await screen.findByText("@alice.pds.test is available"),
+    ).toBeInTheDocument();
+
+    answerAdmin(json({ available: false, reason: "Reserved handle" }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByText("Reserved handle")).not.toBeInTheDocument();
+  });
+
+  it("lets the user retry finishing an account the server already created", async () => {
+    let completions = 0;
+    stubFetch({
+      "/oauth/sso/check-handle-available": () => json({ available: true }),
+      "/oauth/register/complete": () =>
+        ++completions === 1
+          ? json(
+              { error: "server_error", error_description: "Try later." },
+              500,
+            )
+          : json({ redirect_uri: "" }),
+    });
+    mocks.api.createSession.mockResolvedValue({
+      accessJwt: "access-2",
+      refreshJwt: "refresh-2",
+    });
+    const user = userEvent.setup();
+    renderRegister(
+      `/app/oauth/register-password?request_uri=${encodeURIComponent(requestUri)}`,
+    );
+
+    await fillPasswordForm(user);
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByText("Try later.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByTestId("location")).toHaveTextContent(
+      "/app/settings",
+    );
+    expect(mocks.api.createAccount).toHaveBeenCalledTimes(1);
+    expect(mocks.api.createSession).toHaveBeenCalledWith(
+      "did:plc:alice",
+      "password1",
+    );
+  });
+
+  it("does not confirm the signup twice when finishing fails after verification", async () => {
+    mocks.api.createAccount.mockResolvedValue({
+      did: "did:plc:alice",
+      handle: "alice.pds.test",
+      verificationRequired: true,
+      verificationChannel: "email",
+    });
+    mocks.api.confirmSignup.mockResolvedValue({
+      accessJwt: "access",
+      refreshJwt: "refresh",
+    });
+    let completions = 0;
+    stubFetch({
+      "/oauth/sso/check-handle-available": () => json({ available: true }),
+      "/oauth/register/complete": () =>
+        ++completions === 1
+          ? json(
+              { error: "server_error", error_description: "Try later." },
+              500,
+            )
+          : json({ redirect_uri: "" }),
+    });
+    const user = userEvent.setup();
+    renderRegister(
+      `/app/oauth/register-password?request_uri=${encodeURIComponent(requestUri)}`,
+    );
+
+    await fillPasswordForm(user);
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+    await user.type(
+      await screen.findByLabelText("Verification code"),
+      "123456",
+    );
+    await user.click(screen.getByRole("button", { name: "Verify" }));
+    expect(await screen.findByText("Try later.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Verify" }));
+
+    expect(await screen.findByTestId("location")).toHaveTextContent(
+      "/app/settings",
+    );
+    expect(mocks.api.confirmSignup).toHaveBeenCalledTimes(1);
   });
 });

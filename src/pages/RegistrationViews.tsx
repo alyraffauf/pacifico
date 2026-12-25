@@ -397,7 +397,9 @@ export function CredentialView({
       >
         Copy credential
       </Button>
-      <Button onClick={onCredentialSaved}>I saved it</Button>
+      <Button disabled={busy} onClick={onCredentialSaved}>
+        I saved it
+      </Button>
     </div>
   );
 }

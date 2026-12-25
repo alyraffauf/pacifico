@@ -197,7 +197,7 @@ export function SsoRegisterCompletePage() {
   const fullHandle =
     handle.includes(".") || !domain
       ? handle.trim()
-      : `${handle.trim()}.${domain}`;
+      : `${handle.trim()}.${domain.replace(/^\./, "")}`;
 
   useEffect(() => {
     if (!token) {

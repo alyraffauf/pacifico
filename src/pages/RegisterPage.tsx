@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import { AuthLayout } from "../components/AuthLayout.tsx";
 import {
   hasBotVerification,
@@ -151,6 +156,9 @@ export function RegisterPage() {
   const [registrationSession, setRegistrationSession] =
     useState<SessionState | null>(restored?.session ?? null);
   const [verificationCode, setVerificationCode] = useState("");
+  const [confirmedSignup, setConfirmedSignup] = useState<SessionState | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [handleCheck, setHandleCheck] = useState<{
@@ -180,7 +188,9 @@ export function RegisterPage() {
       );
   }, []);
   useEffect(() => {
-    if (!server || step === "info" || step === "creating") return;
+    // Once the account exists, keep "creating" so a reload offers recovery
+    // instead of registering the same handle again.
+    if (!server || step === "info" || (step === "creating" && !account)) return;
     saveRegistrationState(
       mode,
       storedStepByPageStep[step],
@@ -219,12 +229,9 @@ export function RegisterPage() {
     server,
     step,
   ]);
-  const fullHandle = useMemo(
-    () => (form.handle.trim() ? `${form.handle.trim()}.${form.domain}` : ""),
-    [form.handle, form.domain],
-  );
   const checkedHandle = form.handle.trim();
   const checkedDomain = form.domain.replace(/^\./, "");
+  const fullHandle = checkedHandle ? `${checkedHandle}.${checkedDomain}` : "";
   const handleCheckKey =
     step === "info" &&
     checkedHandle &&
@@ -288,8 +295,6 @@ export function RegisterPage() {
   function validate() {
     if (!form.handle.trim() || form.handle.includes("."))
       return "Enter only the part of the handle before the domain.";
-    if (handleAvailability.status === "unavailable")
-      return handleAvailability.reason;
     if (mode === "password" && form.password.length < 8)
       return "Use at least eight characters for the password.";
     if (mode === "password" && form.password !== form.confirmPassword)
@@ -310,6 +315,8 @@ export function RegisterPage() {
 
   async function submitInfo(event: React.FormEvent) {
     event.preventDefault();
+    // The inline handle hint already explains why the handle is unavailable.
+    if (handleAvailability.status === "unavailable") return;
     const problem = validate();
     if (problem) {
       setError(problem);
@@ -521,11 +528,11 @@ export function RegisterPage() {
     verifiedAccount: Account | null = account,
   ) {
     if (!verifiedAccount) return;
-    setRegistrationSession({
-      accessJwt: auth.accessJwt,
-      refreshJwt: auth.refreshJwt,
-    });
     if (form.didType === "web-external" && keyMode === "byod") {
+      setRegistrationSession({
+        accessJwt: auth.accessJwt,
+        refreshJwt: auth.refreshJwt,
+      });
       const credentials = await api.getRecommendedDidCredentials(
         auth.accessJwt,
       );
@@ -589,10 +596,12 @@ export function RegisterPage() {
     setBusy(true);
     setError(null);
     try {
-      const confirmed = await api.confirmSignup(
-        account.did,
-        verificationCode.trim(),
-      );
+      // Tranquil rejects a second confirmSignup, so a retry after a later
+      // failure reuses the first confirmation.
+      const confirmed =
+        confirmedSignup ??
+        (await api.confirmSignup(account.did, verificationCode.trim()));
+      setConfirmedSignup(confirmed);
       let auth = confirmed;
       if (form.didType === "web-external") {
         const credential =
@@ -674,14 +683,29 @@ export function RegisterPage() {
         />
       ) : null}
       {step === "creating" ? (
-        account && !busy && error ? (
-          <Button
-            onClick={() =>
-              void completeWithoutVerification(account, form.password)
-            }
-          >
-            Try again
-          </Button>
+        account && !busy ? (
+          <div className="grid gap-4">
+            {form.password ? (
+              <Button
+                onClick={() =>
+                  void completeWithoutVerification(account, form.password)
+                }
+              >
+                Try again
+              </Button>
+            ) : null}
+            <Link
+              className="text-center text-sm"
+              to={
+                requestUri
+                  ? `/app/oauth/login?${new URLSearchParams({ request_uri: requestUri })}`
+                  : "/app/login"
+              }
+              onClick={clearRegistrationState}
+            >
+              Sign in instead
+            </Link>
+          </div>
         ) : (
           <Loading label="Creating account" />
         )
