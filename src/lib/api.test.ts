@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { unsafeAsAccessToken, unsafeAsDid } from "./types/branded.ts";
+import {
+  unsafeAsAccessToken,
+  unsafeAsDid,
+  unsafeAsHandle,
+} from "./types/branded.ts";
 
 vi.mock("./oauth.ts", () => ({
   createDPoPProofForRequest: vi.fn<
