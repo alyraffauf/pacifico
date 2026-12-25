@@ -1,4 +1,11 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { StrictMode } from "react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
@@ -193,19 +200,24 @@ describe("OAuth login", () => {
 });
 
 describe("OAuth login request bootstrap", () => {
-  it("requests a fresh request_uri when the page has none", async () => {
+  it("requests one fresh request_uri when the page has none", async () => {
     window.history.replaceState({}, "", "/app/oauth/login");
     vi.mocked(ensureRequestUri).mockResolvedValue(null);
     const fetchMock = vi.fn<typeof fetch>();
     vi.stubGlobal("fetch", fetchMock);
 
     render(
-      <MemoryRouter>
-        <OAuthLoginPage />
-      </MemoryRouter>,
+      <StrictMode>
+        <MemoryRouter>
+          <OAuthLoginPage />
+        </MemoryRouter>
+      </StrictMode>,
     );
 
     await waitFor(() => expect(ensureRequestUri).toHaveBeenCalledWith(""));
+    // StrictMode re-runs effects; a second PAR request would replace the
+    // OAuth state saved for the first redirect.
+    expect(ensureRequestUri).toHaveBeenCalledTimes(1);
     expect(fetchMock).not.toHaveBeenCalledWith(
       expect.stringMatching(/^\/oauth\/authorize\?/),
       expect.anything(),
@@ -237,8 +249,11 @@ describe("OAuth login automatic passkey prompt", () => {
 
   function setup({
     authorize = { auto_prompt_passkey: true },
+    authorizeResponse = async () => json(authorize),
+    delegated = false,
     providers = [],
     passkeyStart = async () => json({ options: passkeyOptions }),
+    passkeyFinish = async () => json({ needs_totp: true }),
     credentialsGet = vi.fn<CredentialsGet>(
       (options?: CredentialRequestOptions) =>
         new Promise<Credential | null>((_resolve, reject) => {
@@ -250,8 +265,11 @@ describe("OAuth login automatic passkey prompt", () => {
     query = "",
   }: {
     authorize?: Record<string, unknown>;
+    authorizeResponse?: () => Promise<Response>;
+    delegated?: boolean;
     providers?: { provider: string; name: string; icon: string }[];
     passkeyStart?: Handler;
+    passkeyFinish?: Handler;
     credentialsGet?: Mock<CredentialsGet>;
     query?: string;
   } = {}) {
@@ -261,12 +279,18 @@ describe("OAuth login automatic passkey prompt", () => {
       (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
     >(async (input, init) => {
       const url = String(input);
-      if (url.startsWith("/oauth/authorize?")) return json(authorize);
+      if (url.startsWith("/oauth/authorize?")) return authorizeResponse();
       if (url === "/oauth/sso/providers") return json({ providers });
       if (url.startsWith("/oauth/security-status?"))
-        return json({ isDelegated: false });
+        return json(
+          delegated
+            ? { isDelegated: true, did: "did:plc:alice" }
+            : { isDelegated: false },
+        );
+      if (url === "/oauth/authorize" && init?.method === "POST")
+        return new Promise<Response>(() => undefined);
       if (url === "/oauth/passkey/start") return passkeyStart(init);
-      if (url === "/oauth/passkey/finish") return json({ needs_totp: true });
+      if (url === "/oauth/passkey/finish") return passkeyFinish(init);
       if (url === "/oauth/sso/initiate")
         return new Promise<Response>(() => undefined);
       throw new Error(`Unexpected request: ${url}`);
@@ -283,6 +307,10 @@ describe("OAuth login automatic passkey prompt", () => {
         <Routes>
           <Route path="/app/oauth/login" element={<OAuthLoginPage />} />
           <Route path="/app/oauth/totp" element={<h1>TOTP step</h1>} />
+          <Route
+            path="/app/oauth/delegation"
+            element={<h1>Delegation login</h1>}
+          />
         </Routes>
       </MemoryRouter>,
     );
@@ -334,12 +362,15 @@ describe("OAuth login automatic passkey prompt", () => {
       { auto_prompt_passkey: true },
       "&error=access_denied",
     ],
-  ])("does not prompt when %s", async (_name, authorize, query) => {
-    const { fetchMock, credentialsGet } = setup({ authorize, query });
+  ])("does not prompt when %s", async (_name, flags, query) => {
+    const { fetchMock, credentialsGet } = setup({
+      authorize: { ...flags, client_name: "Example app" },
+      query,
+    });
 
-    await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith("/oauth/sso/providers"),
-    );
+    // The client name renders from the same response that would start the
+    // prompt, so the decision has been made by now.
+    expect(await screen.findByText("Example app")).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(credentialsGet).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalledWith(
@@ -364,6 +395,7 @@ describe("OAuth login automatic passkey prompt", () => {
   it("cancels the automatic prompt when the user types a handle", async () => {
     const { credentialsGet } = setup();
     await waitFor(() => expect(credentialsGet).toHaveBeenCalled());
+    expect(screen.getByRole("button", { name: /Use a passkey/ })).toBeEnabled();
 
     await userEvent.setup().type(screen.getByLabelText("Handle or email"), "a");
 
@@ -373,7 +405,7 @@ describe("OAuth login automatic passkey prompt", () => {
   });
 
   it("cancels the automatic prompt when the user picks SSO", async () => {
-    const { credentialsGet } = setup({
+    const { credentialsGet, fetchMock } = setup({
       providers: [{ provider: "github", name: "GitHub", icon: "github" }],
     });
     await waitFor(() => expect(credentialsGet).toHaveBeenCalled());
@@ -385,6 +417,97 @@ describe("OAuth login automatic passkey prompt", () => {
       );
 
     expect(lastSignal(credentialsGet).aborted).toBe(true);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/oauth/sso/initiate",
+      expect.objectContaining({ method: "POST" }),
+    );
+
+    // While SSO is pending, a password submission must not start a second
+    // sign-in.
+    fireEvent.submit(screen.getByLabelText("Password").closest("form")!);
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      "/oauth/authorize",
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("cancels the automatic prompt when a delegated account redirects", async () => {
+    const { credentialsGet } = setup({
+      authorize: { auto_prompt_passkey: true, login_hint: "alice.example.com" },
+      delegated: true,
+    });
+
+    expect(
+      await screen.findByRole("heading", { name: "Delegation login" }),
+    ).toBeInTheDocument();
+    expect(lastSignal(credentialsGet).aborted).toBe(true);
+  });
+
+  it("does not prompt when the user types while the challenge is loading", async () => {
+    let releaseStart: (response: Response) => void = () => undefined;
+    const { credentialsGet, passkeyStarts } = setup({
+      passkeyStart: () =>
+        new Promise<Response>((resolve) => {
+          releaseStart = resolve;
+        }),
+    });
+    await waitFor(() => expect(passkeyStarts()).toHaveLength(1));
+
+    await userEvent.setup().type(screen.getByLabelText("Handle or email"), "a");
+    releaseStart(json({ options: passkeyOptions }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(credentialsGet).not.toHaveBeenCalled();
+  });
+
+  it("drops an automatic sign-in the user moved away from during verification", async () => {
+    let releaseFinish: (response: Response) => void = () => undefined;
+    const { fetchMock } = setup({
+      credentialsGet: vi.fn<CredentialsGet>(
+        async () => credential as unknown as Credential,
+      ),
+      passkeyFinish: () =>
+        new Promise<Response>((resolve) => {
+          releaseFinish = resolve;
+        }),
+    });
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/oauth/passkey/finish",
+        expect.anything(),
+      ),
+    );
+
+    await userEvent.setup().type(screen.getByLabelText("Handle or email"), "b");
+    releaseFinish(json({ needs_totp: true }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: /Use a passkey/ }),
+      ).toBeEnabled(),
+    );
+    expect(
+      screen.queryByRole("heading", { name: "TOTP step" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps a handle typed before the login hint arrives", async () => {
+    let releaseAuthorize: (response: Response) => void = () => undefined;
+    setup({
+      authorizeResponse: () =>
+        new Promise<Response>((resolve) => {
+          releaseAuthorize = resolve;
+        }),
+    });
+    const handle = screen.getByLabelText("Handle or email");
+
+    await userEvent.setup().type(handle, "bob.example.com");
+    releaseAuthorize(
+      json({ login_hint: "alice.example.com", client_name: "Example app" }),
+    );
+
+    expect(await screen.findByText("Example app")).toBeInTheDocument();
+    expect(handle).toHaveValue("bob.example.com");
   });
 
   it("cancels the automatic prompt when the page unmounts", async () => {

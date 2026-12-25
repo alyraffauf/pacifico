@@ -47,6 +47,7 @@ export function OAuthLoginPage() {
   const busyRef = useRef(false);
   const automaticPasskeyRef = useRef<AbortController | null>(null);
   const automaticPasskeyStartRef = useRef<Promise<Response> | null>(null);
+  const bootstrapStartedRef = useRef(false);
 
   function cancelAutomaticPasskey() {
     automaticPasskeyRef.current?.abort();
@@ -112,7 +113,6 @@ export function OAuthLoginPage() {
 
   async function submitPassword(event: React.FormEvent) {
     event.preventDefault();
-    if (busyRef.current) return;
     cancelAutomaticPasskey();
     if (!requestUri) return setError("The authorization request is missing.");
     if (!beginSubmission()) return;
@@ -145,7 +145,7 @@ export function OAuthLoginPage() {
    */
   async function submitPasskey(automaticSignal?: AbortSignal) {
     const automatic = automaticSignal !== undefined;
-    if (busyRef.current) return;
+    if (automatic && busyRef.current) return;
     if (!requestUri) {
       if (!automatic) setError("The authorization request is missing.");
       return;
@@ -155,13 +155,14 @@ export function OAuthLoginPage() {
       if (!beginSubmission()) return;
     }
     let ownsSubmission = !automatic;
+    let startRequest: Promise<Response> | undefined;
     try {
       // A manual request must start after the automatic challenge is written,
       // otherwise the automatic response could supersede the manual challenge.
       if (!automatic && automaticPasskeyStartRef.current)
         await automaticPasskeyStartRef.current.catch(() => undefined);
       const identifier = username.trim();
-      const startRequest = fetch("/oauth/passkey/start", {
+      startRequest = fetch("/oauth/passkey/start", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -200,6 +201,9 @@ export function OAuthLoginPage() {
           credential: serializeAssertionResponse(credential),
         }),
       });
+      // The user moved on (typed, was redirected, or left) while the
+      // automatic credential was being verified.
+      if (automaticSignal?.aborted) return endSubmission();
       const result = await readAuthorizationResponse(finishResponse);
       if (result) finishAuthorization(result);
     } catch (caught) {
@@ -209,12 +213,12 @@ export function OAuthLoginPage() {
       );
       endSubmission();
     } finally {
-      if (automatic) automaticPasskeyStartRef.current = null;
+      if (automatic && automaticPasskeyStartRef.current === startRequest)
+        automaticPasskeyStartRef.current = null;
     }
   }
 
   async function submitSso(provider: string) {
-    if (busyRef.current) return;
     cancelAutomaticPasskey();
     if (!requestUri) return setError("The authorization request is missing.");
     if (!beginSubmission()) return;
@@ -250,6 +254,10 @@ export function OAuthLoginPage() {
 
   useEffect(() => {
     if (!requestUri) {
+      // StrictMode re-runs this effect in development; a second PAR request
+      // would overwrite the saved OAuth state the first redirect depends on.
+      if (bootstrapStartedRef.current) return;
+      bootstrapStartedRef.current = true;
       void ensureRequestUri("").catch((caught: unknown) =>
         setError(
           caught instanceof Error
@@ -273,7 +281,8 @@ export function OAuthLoginPage() {
         }>(response),
       )
       .then((data) => {
-        if (data.login_hint) setUsername(data.login_hint);
+        const loginHint = data.login_hint;
+        if (loginHint) setUsername((current) => current || loginHint);
         if (data.client_name) setClientName(data.client_name);
         if (
           data.auto_prompt_passkey === true &&
