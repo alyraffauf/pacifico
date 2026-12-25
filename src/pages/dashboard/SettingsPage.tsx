@@ -287,7 +287,7 @@ export function SettingsPage() {
 
   async function changeLocale(next: SupportedLocale) {
     setLocaleValue(next);
-    setLocale(next);
+    await setLocale(next);
     await run(
       () => api.updateLocale(session.accessJwt, next).then(() => undefined),
       t("common.save"),

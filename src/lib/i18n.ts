@@ -76,9 +76,11 @@ async function loadLocale(locale: SupportedLocale): Promise<void> {
     const messages = (await localeLoaders[locale]()).default;
     if (locale !== activeLocale) return;
     activeMessages = messages;
+    document.documentElement.lang = locale;
   } catch {
     if (locale !== activeLocale) return;
     activeMessages = english;
+    document.documentElement.lang = "en";
   }
   notifyLocaleChanged();
 }
@@ -93,17 +95,15 @@ export function getInitialLocale(): SupportedLocale {
 
 export async function initializeI18n(): Promise<void> {
   activeLocale = getInitialLocale();
-  document.documentElement.lang = activeLocale;
   await loadLocale(activeLocale);
 }
 
-export function setLocale(locale: SupportedLocale): void {
+// Keeps the current messages on screen until the new locale's chunk loads,
+// so switching never falls back to English in between.
+export function setLocale(locale: SupportedLocale): Promise<void> {
   activeLocale = locale;
   localStorage.setItem(LOCALE_STORAGE_KEY, locale);
-  document.documentElement.lang = locale;
-  activeMessages = locale === "en" ? english : {};
-  notifyLocaleChanged();
-  void loadLocale(locale);
+  return loadLocale(locale);
 }
 
 export function translate(key: string, values?: TranslationValues): string {

@@ -146,17 +146,43 @@ function ScrollToTop() {
   return null;
 }
 
+// Standalone routes never read the signed-in session, so they skip session
+// restore: opening a third-party OAuth flow must not refresh tokens and race
+// another tab's rotation. Every other route restores, so a new dashboard page
+// works without being listed here.
+const STANDALONE_ROUTES = new Set([
+  "/",
+  "/app/register",
+  "/app/reset-password",
+  "/app/recover-passkey",
+  "/app/request-passkey-recovery",
+]);
+
+function needsSessionRestore(pathname: string, search: string): boolean {
+  // React Router matches paths case-insensitively, so this must too.
+  const lower = pathname.toLowerCase();
+  const path = lower.length > 1 ? lower.replace(/\/+$/, "") : lower;
+  // The migration wizard is standalone and handles its own OAuth callback.
+  if (path === "/app/migrate") return false;
+  if (!STANDALONE_ROUTES.has(path) && !path.startsWith("/app/oauth/")) {
+    return true;
+  }
+  const params = new URLSearchParams(search);
+  return Boolean(params.get("code") && params.get("state"));
+}
+
 export default function App() {
   const navigate = useNavigate();
+  const { pathname, search } = useLocation();
   const started = useRef(false);
 
   useEffect(() => {
-    if (started.current) return;
+    if (started.current || !needsSessionRestore(pathname, search)) return;
     started.current = true;
     void initAuth().then(({ oauthLoginCompleted }) => {
       if (oauthLoginCompleted) navigate("/app/settings", { replace: true });
     });
-  }, [navigate]);
+  }, [navigate, pathname, search]);
 
   return (
     <>

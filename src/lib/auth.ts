@@ -111,12 +111,24 @@ const state: { current: AuthState } = {
 };
 const listeners = new Set<() => void>();
 
-function applyLocaleFromSession(sessionInfo: {
+async function applyLocaleFromSession(sessionInfo: {
   preferredLocale?: string | null;
-}): void {
-  if (sessionInfo.preferredLocale) {
-    setLocale(sessionInfo.preferredLocale as SupportedLocale);
+}): Promise<void> {
+  if (!sessionInfo.preferredLocale) return;
+  try {
+    await setLocale(sessionInfo.preferredLocale as SupportedLocale);
+  } catch (e) {
+    console.error("Failed to apply session locale:", e);
   }
+}
+
+// Persists rotated tokens before waiting on the locale chunk, so a reload
+// during the wait cannot reuse a refresh token the server already revoked.
+async function completeSessionRestore(session: Session): Promise<void> {
+  persistSession(session);
+  persistSavedAccounts(updateSavedAccounts(getSavedAccounts(), session));
+  await applyLocaleFromSession(session);
+  setAuthenticated(session);
 }
 
 function sessionToSavedAccount(session: Session): SavedAccount {
@@ -304,10 +316,16 @@ import { setTokenRefreshCallback } from "./api.ts";
 
 export async function initAuth(): Promise<{ oauthLoginCompleted: boolean }> {
   setTokenRefreshCallback(tryRefreshToken);
+  const oauthCallback = checkForOAuthCallback();
+  // A standalone page (registration, migration) already signed in with
+  // setSession() before navigating here; keep that session.
+  if (!oauthCallback && state.current.kind === "authenticated") {
+    return { oauthLoginCompleted: false };
+  }
+
   const savedAccounts = loadSavedAccountsFromStorage();
   setState(createLoading(savedAccounts));
 
-  const oauthCallback = checkForOAuthCallback();
   if (oauthCallback) {
     clearOAuthCallbackParams();
     try {
@@ -323,8 +341,7 @@ export async function initAuth(): Promise<{ oauthLoginCompleted: boolean }> {
         accessJwt: unsafeAsAccessToken(tokens.access_token),
         refreshJwt: unsafeAsRefreshToken(tokens.refresh_token || ""),
       };
-      setAuthenticated(session);
-      applyLocaleFromSession(session);
+      await completeSessionRestore(session);
       return { oauthLoginCompleted: true };
     } catch (e) {
       clearAllOAuthState();
@@ -347,8 +364,7 @@ export async function initAuth(): Promise<{ oauthLoginCompleted: boolean }> {
         accessJwt: unsafeAsAccessToken(stored.accessJwt),
         refreshJwt: unsafeAsRefreshToken(stored.refreshJwt),
       };
-      setAuthenticated(session);
-      applyLocaleFromSession(session);
+      await completeSessionRestore(session);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         try {
@@ -363,8 +379,7 @@ export async function initAuth(): Promise<{ oauthLoginCompleted: boolean }> {
               ? unsafeAsRefreshToken(tokens.refresh_token)
               : unsafeAsRefreshToken(stored.refreshJwt),
           };
-          setAuthenticated(session);
-          applyLocaleFromSession(session);
+          await completeSessionRestore(session);
         } catch (refreshError) {
           console.error("Token refresh failed during init:", refreshError);
           setUnauthenticated();
@@ -468,6 +483,11 @@ export function setSession(session: {
     accountKind: "active",
     isAdmin: false,
   };
+  // Standalone routes skip initAuth(), so saved accounts may not be loaded
+  // yet. Read them from storage so this account is added, not substituted.
+  if (state.current.kind === "loading") {
+    state.current = createLoading(loadSavedAccountsFromStorage());
+  }
   setAuthenticated(newSession);
 }
 
